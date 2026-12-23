@@ -12,9 +12,9 @@ Optional: with GitHub CLI installed and authenticated as the repository owner, u
 
     powershell -NoProfile -File scripts/New-ReleaseKey.ps1 -UploadExisting
 
-This reuses the existing key (never rotates it), verifies the password, and sends the Base64 PKCS12 and password to GitHub Actions secrets via standard input. It also sets the public certificate fingerprint as an Actions variable. No secrets go in source files or command arguments. Configure the GitHub environment named release with appropriate approval and branch protection before enabling release builds.
+This reuses the existing key (never rotates it), verifies the password, and sends the Base64 PKCS12 and password to GitHub Actions secrets via standard input. It also sets the public certificate fingerprint as an Actions variable. No secrets go in source files or command arguments. Before running -UploadExisting, create the GitHub environment named release, restrict deployment to main only, and enable required reviewer approval where available. The script writes signing secrets and certificate fingerprint only to this environment; it refuses a mismatched pinned certificate. Review all release workflows before authorizing a run.
 
-Secrets: RJ_KEYSTORE_B64, RJ_KEYSTORE_PASSWORD. Variable: RJ_CERT_SHA256.
+Environment release secrets: RJ_KEYSTORE_B64, RJ_KEYSTORE_PASSWORD. Environment release variable: RJ_CERT_SHA256.
 Alias: radio-jindungo. PKCS12 uses the same password for store and key.
 Release application ID: pt.jindungo.radio. versionCode must increase.
 

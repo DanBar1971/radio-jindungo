@@ -1,0 +1,50 @@
+name: Signed Android test build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signed:
+    if: github.ref == 'refs/heads/main'
+    environment: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build and verify signed APK
+        shell: bash
+        env:
+          RJ_KEYSTORE_B64: ${{ secrets.RJ_KEYSTORE_B64 }}
+          RJ_KEYSTORE_PASSWORD: ${{ secrets.RJ_KEYSTORE_PASSWORD }}
+          RJ_CERT_SHA256: ${{ vars.RJ_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          test -n "$RJ_KEYSTORE_B64"
+          test -n "$RJ_KEYSTORE_PASSWORD"
+          [[ "$RJ_CERT_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          umask 077
+          export RJ_KEYSTORE_PATH="$RUNNER_TEMP/radio-jindungo-release.p12"
+          trap 'rm -f "$RJ_KEYSTORE_PATH"' EXIT
+          printf '%s' "$RJ_KEYSTORE_B64" | base64 --decode > "$RJ_KEYSTORE_PATH"
+          unset RJ_KEYSTORE_B64
+          gradle --no-daemon :app:lintRelease :app:testReleaseUnitTest :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-cert.txt"
+          actual=$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2)}' "$RUNNER_TEMP/apk-cert.txt")
+          test "$actual" = "$(printf '%s' "$RJ_CERT_SHA256" | tr '[:upper:]' '[:lower:]')"
+          mkdir -p dist
+          cp "$apk" dist/RadioJindungo-0.1.0-test.apk
+          (cd dist && sha256sum RadioJindungo-0.1.0-test.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-foundation-test-only
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error

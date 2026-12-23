@@ -31,6 +31,13 @@
 - No mandatory Suno login; do not claim access to unsupported public catalogs or use unauthorized scraping.
 - Clearly indicate unavailable stations; never substitute invented tracks or catalog data.
 
+## Artwork and artist identity
+- Show actual public track artwork prominently, and the actual currently playing artist's public profile avatar in the bottom now-playing bar and own launcher widget where supported (including mixed stations).
+- Use authorized video cover URLs when available: muted loop, independent from audio playback, static poster fallback on missing video, errors or resource constraints.
+- User-selectable animated covers: off (static), parked only (default when reliable parked signal exists), and always when permitted by the platform and local law, intended for passenger use. Never bypass Android Auto or head-unit driving restrictions. When vehicle state is unavailable, default to static; do not infer parked from missing signals. Keep video settings accessible while parked, never require interaction while driving.
+- Mini player avatar remains static. Preserve playback on cover changes, stop video rendering when UI is hidden, and handle low-memory head units gracefully.
+- Persist animation preference across restarts and upgrades. Actual public avatar/video access depends on verified authorized catalog source.
+
 ## Release gate
 - Signed APK, signer SHA-256 verified against owner-approved fingerprint.
 - Monotonically increasing versionCode, same release application ID.

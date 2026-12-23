@@ -15,6 +15,22 @@
 - Audio focus, noisy audio handling, network recovery; no surprise autoplay.
 - Launcher and steering wheel integration tested on actual Android head unit; native widget if supported. Android Auto is separate and not yet validated.
 
+## Internationalization — required for v0.1.0
+- Settings > Language, independent of the selected artist, song language and device language.
+- Initial selection: follow Android system language, with Portuguese (Portugal) fallback for unsupported locales.
+- Explicit choices: Portuguese (Portugal), English, Spanish, French, German and Italian. Persist choice across process restarts and APK upgrades.
+- Use Android string resources and locale-aware formatting; no hardcoded UI strings. Translate player, settings, errors, update center, notifications and own widget controls.
+- Preserve artist names, track titles, album titles and lyrics as provided by the source. Never automatically translate creative metadata.
+- Switching language must not interrupt playback or reset queue/position. Verify landscape and portrait layouts, long labels, accessibility and fallback behavior.
+- Language selector accessible when parked; show each language in its own language.
+
+## Radio and discovery
+- Default station Jindungo; remember last selected artist/station.
+- Public-only stations: artist, mixed favorites, genre, discovery, trending and similar-song radio, when supported by a permitted source.
+- Jindungo Mix with adjustable mix ratio where catalog availability permits.
+- No mandatory Suno login; do not claim access to unsupported public catalogs or use unauthorized scraping.
+- Clearly indicate unavailable stations; never substitute invented tracks or catalog data.
+
 ## Release gate
 - Signed APK, signer SHA-256 verified against owner-approved fingerprint.
 - Monotonically increasing versionCode, same release application ID.

@@ -1,0 +1,21 @@
+<resources>
+    <string name="language">Language</string>
+    <string name="auto_language">Automatic — Android</string>
+    <string name="change_artist">Change artist</string>
+    <string name="save">Save</string>
+    <string name="invalid_artist">Invalid artist name</string>
+    <string name="no_track">No track selected</string>
+    <string name="catalog_pending">Suno catalog not yet available</string>
+    <string name="no_artwork">No artwork available</string>
+    <string name="preview_notice">Technical preview: test with your own audio files. No Suno catalog connection.</string>
+    <string name="local_pick">Choose local audio</string>
+    <string name="local_audio">Local audio</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="shuffle_off">Shuffle: off</string>
+    <string name="shuffle_on">Shuffle: on</string>
+    <string name="engine_unavailable">Playback engine unavailable</string>
+    <string name="playback_error">Playback error: %1$s</string>
+</resources>

@@ -1,0 +1,89 @@
+name: Signed Android test build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/signed-test.yml'
+permissions:
+  contents: read
+jobs:
+  signed:
+    if: github.ref == 'refs/heads/main'
+    environment: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Locate Android SDK and install required packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          manager="$(command -v sdkmanager || true)"
+          if [[ -z "$manager" && -d "$sdk/cmdline-tools" ]]; then
+            manager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' -print -quit)"
+          fi
+          if [[ -z "$manager" ]]; then
+            sdk="$RUNNER_TEMP/android-sdk"
+            mkdir -p "$sdk/cmdline-tools"
+            curl --fail --silent --show-error --location https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+            unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$sdk/cmdline-tools"
+            mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/latest"
+            manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+          (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses > /dev/null)
+          "$manager" --sdk_root="$sdk" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build and verify signed APK
+        shell: bash
+        env:
+          RJ_KEYSTORE_B64: ${{ secrets.RJ_KEYSTORE_B64 }}
+          RJ_KEYSTORE_PASSWORD: ${{ secrets.RJ_KEYSTORE_PASSWORD }}
+          RJ_CERT_SHA256: ${{ vars.RJ_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          test -n "$RJ_KEYSTORE_B64"
+          test -n "$RJ_KEYSTORE_PASSWORD"
+          [[ "$RJ_CERT_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          umask 077
+          export RJ_KEYSTORE_PATH="$RUNNER_TEMP/radio-jindungo-release.p12"
+          trap 'rm -f "$RJ_KEYSTORE_PATH"' EXIT
+          printf '%s' "$RJ_KEYSTORE_B64" | base64 --decode > "$RJ_KEYSTORE_PATH"
+          unset RJ_KEYSTORE_B64
+          gradle --no-daemon :app:lintRelease :app:testReleaseUnitTest :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-cert.txt"
+          actual=$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2)}' "$RUNNER_TEMP/apk-cert.txt")
+          test "$actual" = "$(printf '%s' "$RJ_CERT_SHA256" | tr '[:upper:]' '[:lower:]')"
+          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk")
+          grep -F "package: name='pt.jindungo.radio' versionCode='1' versionName='0.1.0'" <<< "$badging" > /dev/null
+          mkdir -p dist
+          cp "$apk" dist/RadioJindungo-0.1.0-test.apk
+          (cd dist && sha256sum RadioJindungo-0.1.0-test.apk > SHA256SUMS)
+          cp "$RUNNER_TEMP/apk-cert.txt" dist/APK-SIGNATURE.txt
+          {
+            echo '### Radio Jindungo 0.1.0 — signed technical preview'
+            echo 'Package: pt.jindungo.radio'
+            echo 'Public Suno catalog is not implemented. Local audio preview only.'
+            echo 'Certificate fingerprint verified against release environment.'
+            echo 'APK SHA-256:'
+            cat dist/SHA256SUMS
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-foundation-test-only
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error

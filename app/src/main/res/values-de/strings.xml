@@ -34,4 +34,13 @@
     <string name="open_suno">In Suno öffnen</string>
     <string name="no_browser">Keine App zum Öffnen des Profils</string>
     <string name="catalog_snapshot">Öffentliche Testliste · Wiedergabe in Suno</string>
+    <string name="refresh_catalog">Aktualisieren</string>
+    <string name="catalog_provider">Autorisierte Quelle</string>
+    <string name="catalog_provider_help">HTTPS-Adresse eines autorisierten Katalogs, keine Suno-Seite.</string>
+    <string name="catalog_provider_invalid">Ungültige HTTPS-Adresse</string>
+    <string name="catalog_provider_missing">Direkte Suno-Integration nicht verfügbar. Eine autorisierte Quelle ist erforderlich.</string>
+    <string name="catalog_loading">Katalog wird geladen…</string>
+    <string name="catalog_load_error">Katalog konnte nicht geladen werden. Erneut versuchen.</string>
+    <string name="catalog_empty">Keine öffentlichen Titel.</string>
+    <string name="catalog_native">Native Wiedergabe · Autorisierter Katalog</string>
 </resources>

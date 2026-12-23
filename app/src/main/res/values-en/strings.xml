@@ -34,4 +34,13 @@
     <string name="open_suno">Open in Suno</string>
     <string name="no_browser">No app available to open the profile</string>
     <string name="catalog_snapshot">Public preview list · Playback on Suno</string>
+    <string name="refresh_catalog">Refresh</string>
+    <string name="catalog_provider">Authorized provider</string>
+    <string name="catalog_provider_help">HTTPS address of an authorized catalog (not a Suno page URL). No credentials in the APK.</string>
+    <string name="catalog_provider_invalid">Invalid HTTPS address</string>
+    <string name="catalog_provider_missing">Direct Suno integration is not yet available. An authorized catalog and audio provider is required.</string>
+    <string name="catalog_loading">Loading catalog…</string>
+    <string name="catalog_load_error">Unable to load catalog. Try again.</string>
+    <string name="catalog_empty">No public tracks in this section.</string>
+    <string name="catalog_native">Native playback · Authorized catalog</string>
 </resources>

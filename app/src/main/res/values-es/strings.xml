@@ -34,4 +34,13 @@
     <string name="open_suno">Abrir en Suno</string>
     <string name="no_browser">No hay aplicación para abrir el perfil</string>
     <string name="catalog_snapshot">Lista pública de prueba · Reproducción en Suno</string>
+    <string name="refresh_catalog">Actualizar</string>
+    <string name="catalog_provider">Fuente autorizada</string>
+    <string name="catalog_provider_help">Dirección HTTPS de un catálogo autorizado. No uses una página de Suno.</string>
+    <string name="catalog_provider_invalid">Dirección HTTPS no válida</string>
+    <string name="catalog_provider_missing">La integración directa con Suno no está disponible. Se requiere una fuente autorizada.</string>
+    <string name="catalog_loading">Cargando catálogo…</string>
+    <string name="catalog_load_error">No se puede cargar el catálogo. Inténtalo otra vez.</string>
+    <string name="catalog_empty">No hay canciones públicas.</string>
+    <string name="catalog_native">Reproducción nativa · Catálogo autorizado</string>
 </resources>

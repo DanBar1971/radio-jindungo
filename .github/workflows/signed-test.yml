@@ -68,22 +68,22 @@ jobs:
           actual=$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2)}' "$RUNNER_TEMP/apk-cert.txt")
           test "$actual" = "$(printf '%s' "$RJ_CERT_SHA256" | tr '[:upper:]' '[:lower:]')"
           badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk")
-          grep -F "package: name='pt.jindungo.radio' versionCode='3' versionName='0.2.0'" <<< "$badging" > /dev/null
+          grep -F "package: name='pt.jindungo.radio' versionCode='4' versionName='0.3.0'" <<< "$badging" > /dev/null
           mkdir -p dist
-          cp "$apk" dist/RadioJindungo-0.2.0-test.apk
-          (cd dist && sha256sum RadioJindungo-0.2.0-test.apk > SHA256SUMS)
+          cp "$apk" dist/RadioJindungo-0.3.0-test.apk
+          (cd dist && sha256sum RadioJindungo-0.3.0-test.apk > SHA256SUMS)
           cp "$RUNNER_TEMP/apk-cert.txt" dist/APK-SIGNATURE.txt
           {
-            echo '### Radio Jindungo 0.2.0 — signed technical preview'
+            echo '### Radio Jindungo 0.3.0 — signed technical preview'
             echo 'Package: pt.jindungo.radio'
-            echo 'Public Suno catalog is not implemented. Local audio preview only.'
+            echo 'Native playback provider implemented; authorized live Suno provider not yet configured.'
             echo 'Certificate fingerprint verified against release environment.'
             echo 'APK SHA-256:'
             cat dist/SHA256SUMS
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: signed-preview-0.2.0
+          name: signed-preview-0.3.0
           path: dist/
           retention-days: 7
           if-no-files-found: error

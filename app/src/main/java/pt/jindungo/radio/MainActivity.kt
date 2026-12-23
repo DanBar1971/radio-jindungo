@@ -24,6 +24,8 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.widget.*
+import android.view.ViewGroup
+import com.bumptech.glide.Glide
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -58,7 +60,21 @@ class MainActivity : Activity() {
     private var queueSignature = ""
     private var localView = false
     private var selectedSection = 0
-    private var catalogRows: List<PublicCatalog.Track> = emptyList()
+    private var catalogRows: List<PublicCatalog.Entry> = emptyList()
+    private lateinit var libraryPanel: LinearLayout
+    private lateinit var playerView: View
+    private lateinit var catalogMessage: TextView
+    private lateinit var catalogHeading: TextView
+    private lateinit var navButtons: ArrayList<Button>
+    private var largeScreen = false
+    private var browsing = true
+    private var collectionTracks: List<PublicCatalog.Track>? = null
+    private var catalogGeneration = 0
+    private var catalogTask: java.util.concurrent.Future<*>? = null
+    private val catalogWorker = Executors.newSingleThreadExecutor()
+    private var catalogState = ""
+    private var remoteCover: String? = null
+    private var pendingIndex = 0
     private val worker = Executors.newSingleThreadExecutor()
     private var scanGeneration = 0
     private var scanning = false
@@ -113,6 +129,7 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("radio", MODE_PRIVATE)
         val wide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val large = wide && resources.configuration.screenWidthDp >= 900
+        largeScreen = large
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(10),dp(6),dp(10),dp(6))
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(38,5,8),Color.BLACK,Color.rgb(18,9,13)))
@@ -138,7 +155,7 @@ class MainActivity : Activity() {
         if(!wide) root.addView(profileButton,LinearLayout.LayoutParams(-1,dp(48)))
         val main = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         val nav = LinearLayout(this).apply { orientation = if(large) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
-        val navButtons = arrayListOf<Button>()
+        navButtons = arrayListOf<Button>()
         val navNames = intArrayOf(R.string.songs,R.string.albums,R.string.playlists,R.string.local_audio)
         navNames.forEachIndexed { index,res ->
             val item = button(getString(res)) {
@@ -196,41 +213,50 @@ class MainActivity : Activity() {
         queue = button(getString(R.string.queue_count,0)) { showQueue() }
         add(options,shuffle); add(options,queue); right.addView(options)
         player.addView(right,if(wide) LinearLayout.LayoutParams(0,-1,0.60f) else LinearLayout.LayoutParams(-1,-2))
-        main.addView(player,if(wide) LinearLayout.LayoutParams(0,-1,1f) else LinearLayout.LayoutParams(-1,-2))
-        if(large) {
-            val library = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; panel(this) }
-            library.addView(label(getString(R.string.songs),17f).apply { setTypeface(null,Typeface.BOLD) })
-            queueList = ListView(this).apply {
-                dividerHeight = dp(1)
-                setOnItemClickListener { _,_,index,_ ->
-                    if(localView) controller?.let { p -> if(index < p.mediaItemCount) { p.seekToDefaultPosition(index); p.play() } }
-                    else catalogRows.getOrNull(index)?.let { openOfficial(it.url) }
-                }
+        playerView = if(large) player else ScrollView(this).apply { addView(player); isFillViewport = true }
+        main.addView(playerView,if(wide) LinearLayout.LayoutParams(0,-1,1f) else LinearLayout.LayoutParams(-1,-1))
+        libraryPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; panel(this) }
+        val libraryHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        catalogHeading = label(getString(R.string.songs),17f).apply { setTypeface(null,Typeface.BOLD) }
+        libraryHeader.addView(catalogHeading,LinearLayout.LayoutParams(0,-2,1f))
+        libraryHeader.addView(button(getString(R.string.refresh_catalog)) { showCatalogSection(selectedSection) },LinearLayout.LayoutParams(-2,dp(48)))
+        libraryPanel.addView(libraryHeader)
+        catalogMessage = label("",13f,muted).apply { maxLines = 4 }
+        libraryPanel.addView(catalogMessage)
+        queueList = ListView(this).apply {
+            dividerHeight = dp(1)
+            setOnItemClickListener { _,_,index,_ ->
+                if(localView) controller?.let { p -> if(index < p.mediaItemCount) { p.seekToDefaultPosition(index); p.play(); showPlayer() } }
+                else selectCatalogEntry(index)
             }
-            library.addView(queueList,LinearLayout.LayoutParams(-1,0,1f))
-            main.addView(library,LinearLayout.LayoutParams(dp(220),-1).apply { leftMargin = dp(6) })
         }
-        root.addView(main,if(wide) LinearLayout.LayoutParams(-1,0,1f) else LinearLayout.LayoutParams(-1,-2))
+        libraryPanel.addView(queueList,LinearLayout.LayoutParams(-1,0,1f))
+        main.addView(libraryPanel,when {
+            large -> LinearLayout.LayoutParams(dp(260),-1).apply { leftMargin = dp(6) }
+            wide -> LinearLayout.LayoutParams(0,-1,1f)
+            else -> LinearLayout.LayoutParams(-1,-1)
+        })
+        root.addView(main,LinearLayout.LayoutParams(-1,0,1f))
         val footer = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; panel(this) }
-        miniTitle = label(getString(R.string.no_track),13f).apply { maxLines = 1 }
+        miniTitle = label(getString(R.string.no_track),13f).apply { maxLines = 1; setOnClickListener { showPlayer() } }
         footer.addView(miniTitle,LinearLayout.LayoutParams(0,-2,1f))
         miniPrevious = transport(R.drawable.ic_previous,R.string.previous) { controller?.seekToPreviousMediaItem() }
         miniPlay = transport(R.drawable.ic_play,R.string.play,true) { togglePlayback() }
         miniNext = transport(R.drawable.ic_next,R.string.next) { controller?.seekToNextMediaItem() }
-        if(large || !wide) listOf(miniPrevious,miniPlay,miniNext).forEach {
+        listOf(miniPrevious,miniPlay,miniNext).forEach {
             footer.addView(it,LinearLayout.LayoutParams(dp(48),dp(48)).apply { leftMargin = dp(3) })
         }
         root.addView(footer)
         status = label(getString(R.string.catalog_pending),12f,muted).apply { gravity = Gravity.CENTER; maxLines = 1 }
         root.addView(status)
-        val container = if(wide) root else ScrollView(this).apply { addView(root); isFillViewport = true }
+        val container = root
         if(Build.VERSION.SDK_INT >= 30) container.setOnApplyWindowInsetsListener { view,insets ->
             val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
-            view.setPadding(bars.left + if(wide) dp(10) else 0,bars.top + if(wide) dp(6) else 0,bars.right + if(wide) dp(10) else 0,bars.bottom + if(wide) dp(6) else 0)
+            view.setPadding(bars.left + dp(10),bars.top + dp(6),bars.right + dp(10),bars.bottom + dp(6))
             insets
         }
         setContentView(container)
-        refresh()
+        showCatalogSection(0)
     }
 
     private fun setFallbackArt(view: ImageView) {
@@ -251,29 +277,132 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
-        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio))) { _,i ->
-            when(i) { 0 -> chooseLanguage(); 1 -> chooseArtist(); else -> showLocalSources() }
+        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider))) { _,i ->
+            when(i) { 0 -> chooseLanguage(); 1 -> chooseArtist(); 2 -> showLocalSources(); else -> configureProvider() }
         }.show()
     }
 
-    private fun openOfficial(url: String) {
-        if(!PublicCatalog.isOfficialUrl(url)) return
-        try { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }
-        catch (_: android.content.ActivityNotFoundException) { Toast.makeText(this,R.string.no_browser,Toast.LENGTH_SHORT).show() }
+    private fun configureProvider() {
+        val prefs = getSharedPreferences("radio",MODE_PRIVATE)
+        val input = EditText(this).apply {
+            setSingleLine(true); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setText(prefs.getString("catalog_provider","")); hint = "https://"
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.catalog_provider)
+            .setMessage(R.string.catalog_provider_help).setView(input)
+            .setPositiveButton(R.string.save,null).setNegativeButton(android.R.string.cancel,null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text.toString().trim()
+                if(value.isNotEmpty() && PublicCatalog.endpoint(value) == null) input.error = getString(R.string.catalog_provider_invalid)
+                else {
+                    prefs.edit().putString("catalog_provider",value).apply()
+                    dialog.dismiss(); showCatalogSection(selectedSection)
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun updatePanels() {
+        playerView.visibility = if(largeScreen || !browsing) View.VISIBLE else View.GONE
+        libraryPanel.visibility = if(largeScreen || browsing) View.VISIBLE else View.GONE
+    }
+    private fun showPlayer() {
+        browsing = false
+        updatePanels()
     }
 
     private fun showCatalogSection(section: Int) {
         localView = false
+        browsing = true
         selectedSection = section
-        refresh()
+        collectionTracks = null
+        catalogRows = emptyList()
+        catalogHeading.setText(intArrayOf(R.string.songs,R.string.albums,R.string.playlists)[section])
+        navButtons.forEachIndexed { i,v -> v.background = touch(if(i == section) red else surface) }
+        updatePanels()
         val handle = artistLabel.text.toString()
-        val tracks = if(section == 0) PublicCatalog.tracks(this,handle) else emptyList()
-        val builder = AlertDialog.Builder(this).setTitle(intArrayOf(R.string.songs,R.string.albums,R.string.playlists)[section])
-            .setPositiveButton(R.string.open_suno) { _,_ -> PublicCatalog.profileUrl(handle)?.let { openOfficial(it) } }
-            .setNegativeButton(android.R.string.cancel,null)
-        if(tracks.isNotEmpty()) builder.setItems(tracks.map { it.title + " · Suno" }.toTypedArray()) { _,i -> openOfficial(tracks[i].url) }
-        else builder.setMessage(R.string.catalog_explanation)
-        builder.show()
+        val provider = getSharedPreferences("radio",MODE_PRIVATE).getString("catalog_provider","").orEmpty()
+        catalogTask?.cancel(true)
+        val generation = ++catalogGeneration
+        if(provider.isBlank()) {
+            catalogState = getString(R.string.catalog_provider_missing)
+            refresh()
+            return
+        }
+        catalogState = getString(R.string.catalog_loading)
+        refresh()
+        catalogTask = catalogWorker.submit {
+            val result = runCatching { PublicCatalog.load(provider,handle,section) }
+            runOnUiThread {
+                if(isDestroyed || generation != catalogGeneration) return@runOnUiThread
+                catalogRows = result.getOrNull().orEmpty()
+                catalogState = if(result.isFailure) getString(R.string.catalog_load_error)
+                    else if(catalogRows.isEmpty()) getString(R.string.catalog_empty) else ""
+                refresh()
+            }
+        }
+    }
+
+    private fun selectCatalogEntry(index: Int) {
+        val members = collectionTracks
+        if(members != null) {
+            if(index in members.indices) playCatalog(members,index)
+            return
+        }
+        val entry = catalogRows.getOrNull(index) ?: return
+        if(selectedSection == 0) {
+            val tracks = catalogRows.mapNotNull { it.tracks.firstOrNull() }
+            val selected = tracks.indexOfFirst { it.id == entry.tracks.first().id }
+            if(selected >= 0) playCatalog(tracks,selected)
+        } else {
+            collectionTracks = entry.tracks
+            catalogHeading.text = entry.title
+            refresh()
+        }
+    }
+
+    private fun playCatalog(tracks: List<PublicCatalog.Track>,index: Int) {
+        if(controller == null || index !in tracks.indices) return
+        pendingIndex = index
+        pendingItems = tracks.map { track ->
+            val metadata = MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist)
+            track.cover?.let { metadata.setArtworkUri(Uri.parse(it)) }
+            MediaItem.Builder().setMediaId("catalog:" + track.id).setUri(track.audio)
+                .setMediaMetadata(metadata.build()).build()
+        }
+        showPlayer()
+        loadPending()
+        refresh()
+    }
+
+    private data class LibraryRow(val id: String,val title: String,val artist: String,val cover: String?)
+    private inner class LibraryAdapter(private val rows: List<LibraryRow>) : BaseAdapter() {
+        override fun getCount() = rows.size
+        override fun getItem(position: Int) = rows[position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val row = (convertView as? LinearLayout) ?: LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6),dp(4),dp(6),dp(4))
+                minimumHeight = dp(64)
+                addView(ImageView(this@MainActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },LinearLayout.LayoutParams(dp(52),dp(52)))
+                val words = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10),0,0,0) }
+                words.addView(TextView(this@MainActivity).apply { textSize = 15f; setTextColor(Color.WHITE); maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setTypeface(null,Typeface.BOLD) })
+                words.addView(TextView(this@MainActivity).apply { textSize = 12f; setTextColor(muted); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                addView(words,LinearLayout.LayoutParams(0,-2,1f))
+            }
+            val item = rows[position]
+            val image = row.getChildAt(0) as ImageView
+            val words = row.getChildAt(1) as LinearLayout
+            (words.getChildAt(0) as TextView).text = item.title
+            (words.getChildAt(1) as TextView).text = item.artist
+            Glide.with(this@MainActivity).load(item.cover).placeholder(R.drawable.ic_empty_cover)
+                .error(R.drawable.ic_empty_cover).fallback(R.drawable.ic_empty_cover).into(image)
+            return row
+        }
     }
 
     private fun showLocalSources() {
@@ -293,11 +422,10 @@ class MainActivity : Activity() {
     private fun showQueue() {
         val p = controller ?: return
         localView = true
+        browsing = true
+        catalogHeading.setText(R.string.queue_title)
+        updatePanels()
         refresh()
-        val titles = Array(p.mediaItemCount) { i -> p.getMediaItemAt(i).mediaMetadata.title?.toString() ?: getString(R.string.local_audio) }
-        AlertDialog.Builder(this).setTitle(R.string.queue_title).setSingleChoiceItems(titles,p.currentMediaItemIndex) { dialog,index ->
-            p.seekToDefaultPosition(index); p.play(); dialog.dismiss()
-        }.setNegativeButton(android.R.string.cancel,null).show()
     }
 
     private fun updateProgress() {
@@ -340,8 +468,8 @@ class MainActivity : Activity() {
                     prefs.edit().putString("artist", handle).apply()
                     artistLabel.text = handle
                     profileButton.text = handle
-                    refresh()
                     dialog.dismiss()
+                    showCatalogSection(selectedSection)
                 }
             }
         }
@@ -378,6 +506,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         scanGeneration++
+        catalogGeneration++
+        catalogTask?.cancel(true)
+        catalogWorker.shutdownNow()
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -411,7 +542,7 @@ class MainActivity : Activity() {
                 scanning = false
                 val items = result.getOrNull().orEmpty()
                 if(items.isEmpty()) scanMessage = getString(if(result.isFailure) R.string.folder_error else R.string.empty_folder)
-                else { scanMessage = null; localView = true; pendingItems = items; loadPending() }
+                else { scanMessage = null; localView = true; pendingIndex = 0; pendingItems = items; showPlayer(); loadPending() }
                 refresh()
             }
         }
@@ -421,7 +552,7 @@ class MainActivity : Activity() {
         val p = controller ?: return
         val items = pendingItems ?: return
         pendingItems = null
-        p.setMediaItems(items)
+        p.setMediaItems(items,pendingIndex.coerceIn(items.indices),0L)
         p.prepare()
         p.play()
     }
@@ -429,14 +560,15 @@ class MainActivity : Activity() {
     private fun refresh() {
         val p = controller
         val count = p?.mediaItemCount ?: 0
-        now.text = p?.mediaMetadata?.title?.toString()?.let { LocalLibrary.cleanTitle(it) } ?: getString(R.string.no_track)
+        val remote = p?.currentMediaItem?.mediaId?.startsWith("catalog:") == true
+        now.text = p?.mediaMetadata?.title?.toString()?.let { if(remote) it else LocalLibrary.cleanTitle(it) } ?: getString(R.string.no_track)
         detail.text = if(count > 0) p?.playerError?.let { getString(R.string.playback_error,it.errorCodeName) }
             ?: p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_audio)
             else getString(R.string.catalog_pending)
         status.text = when {
             scanning -> getString(R.string.scanning)
             scanMessage != null -> scanMessage
-            else -> getString(if(count > 0) R.string.preview_short else R.string.catalog_snapshot)
+            else -> if(remote) getString(R.string.catalog_native) else if(count > 0) getString(R.string.local_audio) else catalogState
         }
         play.isEnabled = count > 0
         previous.isEnabled = p?.hasPreviousMediaItem() == true
@@ -453,21 +585,32 @@ class MainActivity : Activity() {
         miniNext.isEnabled = next.isEnabled
         miniPlay.setImageResource(if(p?.playWhenReady == true) R.drawable.ic_pause else R.drawable.ic_play)
         miniPlay.contentDescription = play.contentDescription
+        catalogMessage.text = if(localView) "" else catalogState
+        catalogMessage.visibility = if(catalogMessage.text.isEmpty()) View.GONE else View.VISIBLE
         queueList?.let { list ->
-            catalogRows = if(!localView && selectedSection == 0) PublicCatalog.tracks(this,artistLabel.text.toString()) else emptyList()
-            val titles = if(localView) List(count) { i -> p?.getMediaItemAt(i)?.mediaMetadata?.title?.toString() ?: getString(R.string.local_audio) }
-                else catalogRows.map { it.title + " · Suno" }
-            val signature = titles.joinToString("|") + "/" + p?.currentMediaItemIndex + "/" + localView
+            val rows = if(localView) List(count) { i ->
+                val m = p!!.getMediaItemAt(i)
+                LibraryRow(m.mediaId,(if(i == p.currentMediaItemIndex) "▶  " else "") + (m.mediaMetadata.title?.toString() ?: getString(R.string.local_audio)),
+                    m.mediaMetadata.artist?.toString() ?: getString(R.string.local_audio),m.mediaMetadata.artworkUri?.toString())
+            } else collectionTracks?.map { LibraryRow(it.id,it.title,it.artist,it.cover) }
+                ?: catalogRows.map { LibraryRow(it.id,it.title,it.artist,it.cover) }
+            val signature = rows.toString() + "/" + localView
             if(signature != queueSignature) {
                 queueSignature = signature
-                list.adapter = ArrayAdapter(this,android.R.layout.simple_list_item_activated_1,titles.mapIndexed { i,t -> if(localView && i == p?.currentMediaItemIndex) "▶  $t" else t })
-                list.choiceMode = ListView.CHOICE_MODE_SINGLE
-                if(localView) p?.currentMediaItemIndex?.takeIf { it in titles.indices }?.let { list.setItemChecked(it,true) }
+                list.adapter = LibraryAdapter(rows)
             }
         }
         val bytes = p?.mediaMetadata?.artworkData
-        if(bytes !== artwork) {
+        val coverUrl = if(remote) p?.mediaMetadata?.artworkUri?.toString() else null
+        if(coverUrl != remoteCover || bytes !== artwork) {
+            remoteCover = coverUrl
             artwork = bytes
+            Glide.with(this).clear(cover)
+            if(coverUrl != null && bytes == null) {
+                Glide.with(this).load(coverUrl).placeholder(R.drawable.ic_empty_cover).error(R.drawable.ic_empty_cover).into(cover)
+                updateProgress()
+                return
+            }
             val bitmap = bytes?.takeIf { it.size <= 8_000_000 }?.let {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(it,0,it.size,bounds)

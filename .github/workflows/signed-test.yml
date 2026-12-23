@@ -1,6 +1,10 @@
 name: Signed Android test build
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/signed-test.yml'
 permissions:
   contents: read
 jobs:
@@ -10,6 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -17,6 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: true
       - name: Locate Android SDK and install required packages
         shell: bash
         run: |
@@ -60,9 +67,20 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-cert.txt"
           actual=$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2)}' "$RUNNER_TEMP/apk-cert.txt")
           test "$actual" = "$(printf '%s' "$RJ_CERT_SHA256" | tr '[:upper:]' '[:lower:]')"
+          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk")
+          grep -F "package: name='pt.jindungo.radio' versionCode='1' versionName='0.1.0'" <<< "$badging" > /dev/null
           mkdir -p dist
           cp "$apk" dist/RadioJindungo-0.1.0-test.apk
           (cd dist && sha256sum RadioJindungo-0.1.0-test.apk > SHA256SUMS)
+          cp "$RUNNER_TEMP/apk-cert.txt" dist/APK-SIGNATURE.txt
+          {
+            echo '### Radio Jindungo 0.1.0 — signed technical preview'
+            echo 'Package: pt.jindungo.radio'
+            echo 'Public Suno catalog is not implemented. Local audio preview only.'
+            echo 'Certificate fingerprint verified against release environment.'
+            echo 'APK SHA-256:'
+            cat dist/SHA256SUMS
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: signed-foundation-test-only

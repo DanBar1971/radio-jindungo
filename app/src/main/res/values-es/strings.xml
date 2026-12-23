@@ -27,4 +27,11 @@
     <string name="folder_error">No se puede leer la carpeta</string>
     <string name="empty_folder">No se encontró audio</string>
     <string name="preview_short">Audio local · Suno sin conexión</string>
+    <string name="songs">Canciones</string>
+    <string name="albums">Álbumes</string>
+    <string name="playlists">Listas</string>
+    <string name="catalog_explanation">Catálogo directo no disponible. Abre el perfil público en Suno.</string>
+    <string name="open_suno">Abrir en Suno</string>
+    <string name="no_browser">No hay aplicación para abrir el perfil</string>
+    <string name="catalog_snapshot">Lista pública de prueba · Reproducción en Suno</string>
 </resources>

@@ -27,4 +27,11 @@
     <string name="folder_error">Ordner nicht lesbar</string>
     <string name="empty_folder">Kein Audio gefunden</string>
     <string name="preview_short">Lokales Audio · Suno nicht verbunden</string>
+    <string name="songs">Titel</string>
+    <string name="albums">Alben</string>
+    <string name="playlists">Playlists</string>
+    <string name="catalog_explanation">Direkter Katalog nicht verfügbar. Öffentliches Profil in Suno öffnen.</string>
+    <string name="open_suno">In Suno öffnen</string>
+    <string name="no_browser">Keine App zum Öffnen des Profils</string>
+    <string name="catalog_snapshot">Öffentliche Testliste · Wiedergabe in Suno</string>
 </resources>

@@ -27,4 +27,11 @@
     <string name="folder_error">Unable to read folder</string>
     <string name="empty_folder">No audio found</string>
     <string name="preview_short">Local audio · Suno not connected</string>
+    <string name="songs">Songs</string>
+    <string name="albums">Albums</string>
+    <string name="playlists">Playlists</string>
+    <string name="catalog_explanation">Direct catalog unavailable. Open the public profile on Suno. In-app playback is not available.</string>
+    <string name="open_suno">Open in Suno</string>
+    <string name="no_browser">No app available to open the profile</string>
+    <string name="catalog_snapshot">Public preview list · Playback on Suno</string>
 </resources>

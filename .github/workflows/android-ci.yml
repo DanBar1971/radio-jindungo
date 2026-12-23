@@ -3,9 +3,13 @@ on:
   push:
     branches: [main, foundation-0.1.0]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -40,4 +44,25 @@ jobs:
           (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses > /dev/null)
           "$manager" --sdk_root="$sdk" "platforms;android-35" "build-tools;35.0.0"
 
-      - run: gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+      - name: Build, lint and test (retry transient HTTP 429 only)
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"; then
+              exit 0
+            fi
+            if ! grep -Eq 'status code 429|HTTP 429|429 Too Many Requests' "$RUNNER_TEMP/gradle-build.log" || [[ "$attempt" == 3 ]]; then
+              exit 1
+            fi
+            sleep "$((attempt * 30))"
+          done
+      - name: Preserve lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-reports
+          path: |
+            app/build/reports/lint-results-*
+            app/build/intermediates/lint_intermediate_text_report/**/lint-results-*.txt
+          if-no-files-found: ignore

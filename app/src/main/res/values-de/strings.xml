@@ -18,4 +18,13 @@
     <string name="shuffle_on">Zufall: an</string>
     <string name="engine_unavailable">Wiedergabe nicht verfügbar</string>
     <string name="playback_error">Wiedergabefehler: %1$s</string>
+    <string name="settings">Einstellungen</string>
+    <string name="folder_pick">Ordner wählen</string>
+    <string name="queue_count">Liste · %1$d</string>
+    <string name="queue_title">Wiedergabeliste</string>
+    <string name="seek">Titelposition</string>
+    <string name="scanning">Ordner wird gelesen…</string>
+    <string name="folder_error">Ordner nicht lesbar</string>
+    <string name="empty_folder">Kein Audio gefunden</string>
+    <string name="preview_short">Lokales Audio · Suno nicht verbunden</string>
 </resources>

@@ -1,0 +1,21 @@
+<resources>
+    <string name="language">Lingua</string>
+    <string name="auto_language">Automatico — Android</string>
+    <string name="change_artist">Cambia artista</string>
+    <string name="save">Salva</string>
+    <string name="invalid_artist">Nome artista non valido</string>
+    <string name="no_track">Nessun brano selezionato</string>
+    <string name="catalog_pending">Catalogo Suno non disponibile</string>
+    <string name="no_artwork">Copertina non disponibile</string>
+    <string name="preview_notice">Versione tecnica: prova i tuoi file audio. Nessun collegamento al catalogo Suno.</string>
+    <string name="local_pick">Scegli audio locale</string>
+    <string name="local_audio">Audio locale</string>
+    <string name="previous">Precedente</string>
+    <string name="next">Successivo</string>
+    <string name="play">Riproduci</string>
+    <string name="pause">Pausa</string>
+    <string name="shuffle_off">Casuale: no</string>
+    <string name="shuffle_on">Casuale: sì</string>
+    <string name="engine_unavailable">Motore audio non disponibile</string>
+    <string name="playback_error">Errore di riproduzione: %1$s</string>
+</resources>

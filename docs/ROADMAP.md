@@ -38,6 +38,13 @@
 - Mini player avatar remains static. Preserve playback on cover changes, stop video rendering when UI is hidden, and handle low-memory head units gracefully.
 - Persist animation preference across restarts and upgrades. Actual public avatar/video access depends on verified authorized catalog source.
 
+## Public project website — before public distribution
+- GitHub Pages at https://danbar1971.github.io/radio-jindungo/ with approved branding, mobile and desktop layouts, language selector and real screenshots of tested app.
+- Clearly label any concept mockups. Include features, limitations, installation and update instructions, changelog, source links, license and privacy notice.
+- Download button links only to an authorized, signed GitHub Release APK with SHA-256 and version. Until available show a clear development status, no fake downloads.
+- Obtain appropriate Suno integration permission before advertising live Suno playback. Contact Suno describing actual head-unit limitations and offer Apache-2.0 code for official integration.
+- First signed technical preview may use user-selected local audio only to test playback controls, languages and upgrade path; label it as such. It is not the completed Suno radio.
+
 ## Release gate
 - Signed APK, signer SHA-256 verified against owner-approved fingerprint.
 - Monotonically increasing versionCode, same release application ID.

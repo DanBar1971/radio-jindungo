@@ -20,6 +20,8 @@ import java.util.concurrent.Executor
 class MainActivity : Activity() {
     private var controller: MediaController? = null
     private var disconnect: (() -> Unit)? = null
+    private var connectionGeneration = 0
+    private var pendingItems: List<MediaItem>? = null
     private lateinit var now: TextView
     private lateinit var detail: TextView
     private lateinit var play: Button
@@ -115,13 +117,15 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        val generation = ++connectionGeneration
         val future = MediaController.Builder(this,
             SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         disconnect = { MediaController.releaseFuture(future) }
         future.addListener({
-            if (!isFinishing && !isDestroyed && disconnect != null) {
+            if (!isFinishing && !isDestroyed && generation == connectionGeneration && disconnect != null) {
                 try {
                     controller = future.get().also { it.addListener(listener) }
+                    loadPending()
                     refresh()
                 } catch (_: Exception) { detail.text = "Motor de reprodução indisponível" }
             }
@@ -129,6 +133,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        ++connectionGeneration
         controller?.removeListener(listener)
         controller = null
         disconnect?.invoke()
@@ -153,8 +158,17 @@ class MainActivity : Activity() {
             } catch (_: Exception) { null }
         }
         if (items.isEmpty()) return
-        controller?.let { it.setMediaItems(items); it.prepare(); it.play() }
-            ?: Toast.makeText(this, "Motor a ligar; escolhe novamente", Toast.LENGTH_SHORT).show()
+        pendingItems = items
+        loadPending()
+    }
+
+    private fun loadPending() {
+        val p = controller ?: return
+        val items = pendingItems ?: return
+        pendingItems = null
+        p.setMediaItems(items)
+        p.prepare()
+        p.play()
     }
 
     private fun refresh() {

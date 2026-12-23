@@ -1,0 +1,22 @@
+# Radio Jindungo — acceptance criteria
+
+## 0.1.0 foundation
+- Permanent release package pt.jindungo.radio; debug variant uses .debug.
+- Owner-generated and backed-up PKCS12 key, protected CI secrets, pinned certificate.
+- Initial Android shell, artist preference default @dj_jindungo.
+- Approved RJ app icon and horizontal automotive concept: red, white and black. Original supplied files still need to be added as binary assets.
+- Build checks, no automatic public release.
+
+## Playback milestone
+- Verify a permitted public catalog and streaming mechanism with no Suno login; fail clearly when unavailable. No hidden authentication, scraped private content, bypasses, invented streams or republishing others' audio.
+- Switch public artist, persist artist and last queue; use genuine covers and titles.
+- Media3 ExoPlayer + MediaSessionService; previous/play/pause/next, shuffle without repeats, queue, playlists/albums where supported.
+- Large driving screen; no duplicated navigation; search/settings intended for parked use.
+- Audio focus, noisy audio handling, network recovery; no surprise autoplay.
+- Launcher and steering wheel integration tested on actual Android head unit; native widget if supported. Android Auto is separate and not yet validated.
+
+## Release gate
+- Signed APK, signer SHA-256 verified against owner-approved fingerprint.
+- Monotonically increasing versionCode, same release application ID.
+- Test installation then upgrade with settings preserved.
+- Release only after owner approval. Update center must verify package, signer, checksum and version before handing off to Android installer.

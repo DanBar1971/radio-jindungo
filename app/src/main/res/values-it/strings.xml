@@ -18,4 +18,13 @@
     <string name="shuffle_on">Casuale: sì</string>
     <string name="engine_unavailable">Motore audio non disponibile</string>
     <string name="playback_error">Errore di riproduzione: %1$s</string>
+    <string name="settings">Impostazioni</string>
+    <string name="folder_pick">Scegli cartella</string>
+    <string name="queue_count">Coda · %1$d</string>
+    <string name="queue_title">Coda di riproduzione</string>
+    <string name="seek">Posizione del brano</string>
+    <string name="scanning">Lettura cartella…</string>
+    <string name="folder_error">Impossibile leggere la cartella</string>
+    <string name="empty_folder">Nessun audio trovato</string>
+    <string name="preview_short">Audio locale · Suno non connesso</string>
 </resources>

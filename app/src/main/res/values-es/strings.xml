@@ -18,4 +18,13 @@
     <string name="shuffle_on">Aleatorio: activado</string>
     <string name="engine_unavailable">Motor de reproducción no disponible</string>
     <string name="playback_error">Error de reproducción: %1$s</string>
+    <string name="settings">Ajustes</string>
+    <string name="folder_pick">Elegir carpeta</string>
+    <string name="queue_count">Cola · %1$d</string>
+    <string name="queue_title">Cola de reproducción</string>
+    <string name="seek">Posición de pista</string>
+    <string name="scanning">Leyendo carpeta…</string>
+    <string name="folder_error">No se puede leer la carpeta</string>
+    <string name="empty_folder">No se encontró audio</string>
+    <string name="preview_short">Audio local · Suno sin conexión</string>
 </resources>

@@ -18,4 +18,13 @@
     <string name="shuffle_on">Shuffle: on</string>
     <string name="engine_unavailable">Playback engine unavailable</string>
     <string name="playback_error">Playback error: %1$s</string>
+    <string name="settings">Settings</string>
+    <string name="folder_pick">Choose folder</string>
+    <string name="queue_count">Queue · %1$d</string>
+    <string name="queue_title">Playback queue</string>
+    <string name="seek">Track position</string>
+    <string name="scanning">Reading folder…</string>
+    <string name="folder_error">Unable to read folder</string>
+    <string name="empty_folder">No audio found</string>
+    <string name="preview_short">Local audio · Suno not connected</string>
 </resources>

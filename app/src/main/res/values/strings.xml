@@ -18,4 +18,13 @@
     <string name="shuffle_on">Aleatório: ligado</string>
     <string name="engine_unavailable">Motor de reprodução indisponível</string>
     <string name="playback_error">Erro de reprodução: %1$s</string>
+    <string name="settings">Definições</string>
+    <string name="folder_pick">Escolher pasta</string>
+    <string name="queue_count">Fila · %1$d</string>
+    <string name="queue_title">Fila de reprodução</string>
+    <string name="seek">Posição da música</string>
+    <string name="scanning">A ler a pasta…</string>
+    <string name="folder_error">Não foi possível ler a pasta</string>
+    <string name="empty_folder">Nenhum áudio encontrado</string>
+    <string name="preview_short">Áudio local · Suno por ligar</string>
 </resources>

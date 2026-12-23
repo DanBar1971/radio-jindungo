@@ -18,4 +18,13 @@
     <string name="shuffle_on">Aléatoire : oui</string>
     <string name="engine_unavailable">Moteur de lecture indisponible</string>
     <string name="playback_error">Erreur de lecture : %1$s</string>
+    <string name="settings">Réglages</string>
+    <string name="folder_pick">Choisir un dossier</string>
+    <string name="queue_count">File · %1$d</string>
+    <string name="queue_title">File de lecture</string>
+    <string name="seek">Position du titre</string>
+    <string name="scanning">Lecture du dossier…</string>
+    <string name="folder_error">Impossible de lire le dossier</string>
+    <string name="empty_folder">Aucun audio trouvé</string>
+    <string name="preview_short">Audio local · Suno non connecté</string>
 </resources>

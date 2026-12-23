@@ -27,4 +27,11 @@
     <string name="folder_error">Não foi possível ler a pasta</string>
     <string name="empty_folder">Nenhum áudio encontrado</string>
     <string name="preview_short">Áudio local · Suno por ligar</string>
+    <string name="songs">Músicas</string>
+    <string name="albums">Álbuns</string>
+    <string name="playlists">Playlists</string>
+    <string name="catalog_explanation">Catálogo direto indisponível. Abre o perfil público no Suno. A reprodução dentro da rádio ainda não está disponível.</string>
+    <string name="open_suno">Abrir no Suno</string>
+    <string name="no_browser">Nenhuma aplicação para abrir o perfil</string>
+    <string name="catalog_snapshot">Lista pública de teste · Reprodução no Suno</string>
 </resources>

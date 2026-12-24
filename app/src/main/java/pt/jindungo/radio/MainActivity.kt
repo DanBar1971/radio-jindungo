@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private lateinit var miniCover: ImageView
     private lateinit var subtitle: TextView
     private var metadataOnly = false
+    private var selectedMetadata: PublicCatalog.Track? = null
     private var localLoaded = false
     private var selectedSection = 0
     private var catalogRows: List<PublicCatalog.Entry> = emptyList()
@@ -100,7 +101,7 @@ class MainActivity : Activity() {
     private val surface = Color.rgb(24, 21, 25)
     private val muted = Color.rgb(182, 180, 187)
     private fun rounded(color: Int, radius: Int = 14) = GradientDrawable().apply {
-        colors = if(color == red) intArrayOf(Color.rgb(255,65,57),Color.rgb(166,12,39)) else intArrayOf(color,Color.rgb(19,17,22)); orientation = GradientDrawable.Orientation.TL_BR; cornerRadius = dp(radius).toFloat(); setStroke(dp(1), if (color == red) Color.rgb(255,83,78) else Color.rgb(48,43,51))
+        colors = if(color == red) intArrayOf(Color.rgb(255,49,46),Color.rgb(210,5,20),Color.rgb(96,0,9)) else intArrayOf(color,Color.argb(225,9,6,9)); orientation = GradientDrawable.Orientation.TOP_BOTTOM; cornerRadius = dp(radius).toFloat(); setStroke(dp(if(color == red) 2 else 1), if (color == red) Color.rgb(255,96,88) else Color.rgb(82,38,44))
     }
     private fun touch(color: Int, radius: Int = 14) =
         RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), rounded(color, radius), null)
@@ -147,7 +148,7 @@ class MainActivity : Activity() {
         largeScreen = large
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(10),dp(6),dp(10),dp(6))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(Color.rgb(38,5,8),Color.BLACK,Color.rgb(18,9,13)))
+            background = NeonDashboardBackground()
         }
         fun label(value: String, size: Float, color: Int = Color.WHITE) = TextView(this).apply {
             text = value; textSize = size; setTextColor(color); gravity = Gravity.CENTER_VERTICAL
@@ -156,7 +157,7 @@ class MainActivity : Activity() {
         fun add(row: LinearLayout, view: View, weight: Float = 1f, height: Int = 48) {
             row.addView(view,LinearLayout.LayoutParams(0,dp(height),weight).apply { setMargins(dp(3),dp(2),dp(3),dp(2)) })
         }
-        fun panel(view: LinearLayout) { view.background = rounded(Color.rgb(17,15,18)); view.setPadding(dp(6),dp(4),dp(6),dp(4)) }
+        fun panel(view: LinearLayout) { view.background = rounded(Color.argb(175,14,7,10),18); view.setPadding(dp(6),dp(4),dp(6),dp(4)) }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         if(!large) {
             header.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher); contentDescription = "Radio Jindungo" },LinearLayout.LayoutParams(dp(38),dp(38)))
@@ -184,7 +185,7 @@ class MainActivity : Activity() {
                 contentDescription = "Radio Jindungo"
                 setFallbackArt(this)
             }
-            nav.addView(brand,LinearLayout.LayoutParams(-1,dp((screenH-320).coerceIn(64,160))).apply { bottomMargin = dp(6) })
+            nav.addView(brand,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin = dp(4) })
         }
         navButtons = arrayListOf<Button>()
         val navNames = intArrayOf(R.string.songs,R.string.albums,R.string.playlists,R.string.local_player)
@@ -207,7 +208,7 @@ class MainActivity : Activity() {
             if(large) nav.addView(item,LinearLayout.LayoutParams(-1,dp(48)).apply { bottomMargin = dp(4) })
             else add(nav,item,1f,56)
         }
-        if(large) main.addView(ScrollView(this).apply { isFillViewport = false; isVerticalScrollBarEnabled = false; addView(nav) },LinearLayout.LayoutParams(0,-1,0.19f).apply { rightMargin = dp(6) })
+        if(large) main.addView(nav,LinearLayout.LayoutParams(0,-1,0.19f).apply { rightMargin = dp(6) })
         else root.addView(nav)
         val player = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; panel(this) }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
@@ -226,7 +227,7 @@ class MainActivity : Activity() {
         detail = label(getString(R.string.catalog_pending),14f,muted).apply { maxLines = 1 }
         right.addView(now); right.addView(detail)
         progress = SeekBar(this).apply {
-            max = 1000; isEnabled = false; progressTintList = ColorStateList.valueOf(red); thumbTintList = ColorStateList.valueOf(red)
+            max = 1000; isEnabled = false; progressTintList = ColorStateList.valueOf(Color.rgb(255,39,43)); progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(85,67,71)); thumbTintList = ColorStateList.valueOf(Color.WHITE)
             contentDescription = getString(R.string.seek)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(bar: SeekBar) { seeking = true }
@@ -283,7 +284,7 @@ class MainActivity : Activity() {
             else -> LinearLayout.LayoutParams(-1,-1)
         })
         root.addView(main,LinearLayout.LayoutParams(-1,0,1f))
-        val footer = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = rounded(Color.rgb(60,12,22),16); setPadding(dp(8),dp(4),dp(8),dp(4)) }
+        val footer = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0xEA510A15.toInt(),0xDF140407.toInt(),0xED6C0814.toInt())).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(2),Color.rgb(237,45,52)) }; setPadding(dp(8),dp(4),dp(8),dp(4)) }
         if(large) footer.addView(ImageView(this).apply { setFallbackArt(this); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Radio Jindungo" },LinearLayout.LayoutParams(dp(94),dp(52)).apply { rightMargin = dp(12) })
         miniCover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(surface,10); clipToOutline = true; setImageResource(R.mipmap.ic_launcher); setOnClickListener { showPlayer() } }
         footer.addView(miniCover,LinearLayout.LayoutParams(dp(44),dp(44)).apply { rightMargin = dp(8) })
@@ -422,7 +423,10 @@ class MainActivity : Activity() {
 
     private fun playCatalog(tracks: List<PublicCatalog.Track>,index: Int) {
         if(index !in tracks.indices) return
-        if(tracks[index].audio == null) { Toast.makeText(this,R.string.stream_pending,Toast.LENGTH_LONG).show(); return }
+        if(tracks[index].audio == null) {
+            if((controller?.mediaItemCount ?: 0) == 0) { selectedMetadata = tracks[index]; showPlayer(); refresh() }
+            Toast.makeText(this,R.string.stream_pending,Toast.LENGTH_LONG).show(); return
+        }
         if(controller == null) { Toast.makeText(this,R.string.engine_unavailable,Toast.LENGTH_SHORT).show(); return }
         val playable = tracks.filter { it.audio != null }
         pendingIndex = playable.indexOfFirst { it.id == tracks[index].id }.coerceAtLeast(0)
@@ -458,7 +462,7 @@ class MainActivity : Activity() {
             }
             val item = rows[position]
             val active = controller?.currentMediaItem?.mediaId?.let { it == item.id || it == "catalog:" + item.id } == true
-            row.background = rounded(if(active) Color.rgb(110,12,28) else Color.rgb(25,22,27),12)
+            row.background = if(active) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0xF5A00C1C.toInt(),0xE43C050C.toInt())).apply { cornerRadius = dp(12).toFloat(); setStroke(dp(2),Color.rgb(255,57,51)) } else rounded(Color.argb(220,23,17,21),12)
             val image = row.getChildAt(0) as ImageView
             val words = row.getChildAt(1) as LinearLayout
             (words.getChildAt(0) as TextView).text = item.title
@@ -691,6 +695,7 @@ class MainActivity : Activity() {
         val p = controller ?: return
         val items = pendingItems ?: return
         pendingItems = null
+        selectedMetadata = null
         p.setMediaItems(items,pendingIndex.coerceIn(items.indices),0L)
         p.prepare()
         p.play()
@@ -700,10 +705,11 @@ class MainActivity : Activity() {
         val p = controller
         val count = p?.mediaItemCount ?: 0
         val remote = p?.currentMediaItem?.mediaId?.startsWith("catalog:") == true
-        now.text = p?.mediaMetadata?.title?.toString()?.let { if(remote) it else LocalLibrary.cleanTitle(it) } ?: getString(R.string.no_track)
+        val preview = selectedMetadata.takeIf { count == 0 }
+        now.text = p?.mediaMetadata?.title?.toString()?.let { if(remote) it else LocalLibrary.cleanTitle(it) } ?: preview?.title ?: getString(R.string.no_track)
         detail.text = if(count > 0) p?.playerError?.let { getString(R.string.playback_error,it.errorCodeName) }
             ?: p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_audio)
-            else getString(R.string.catalog_pending)
+            else if(preview != null) getString(R.string.stream_pending) else getString(R.string.catalog_pending)
         status.text = when {
             scanning -> getString(R.string.scanning)
             scanMessage != null -> scanMessage
@@ -718,7 +724,7 @@ class MainActivity : Activity() {
         play.contentDescription = getString(if(p?.playWhenReady == true) R.string.pause else R.string.play)
         shuffle.text = getString(if(p?.shuffleModeEnabled == true) R.string.shuffle_on else R.string.shuffle_off)
         queue.text = getString(R.string.queue_count,count)
-        miniTitle.text = now.text
+        miniTitle.text = if(count > 0) now.text else getString(R.string.no_track)
         miniArtist.text = if(count > 0) p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_player) else ""
         miniPlay.isEnabled = play.isEnabled
         miniPrevious.isEnabled = previous.isEnabled
@@ -742,7 +748,7 @@ class MainActivity : Activity() {
             }
         }
         val bytes = p?.mediaMetadata?.artworkData
-        val coverUrl = p?.mediaMetadata?.artworkUri?.toString()
+        val coverUrl = p?.mediaMetadata?.artworkUri?.toString() ?: preview?.cover
         if(coverUrl != remoteCover || bytes !== artwork) {
             remoteCover = coverUrl
             artwork = bytes
@@ -750,7 +756,7 @@ class MainActivity : Activity() {
             Glide.with(this).clear(miniCover)
             if(coverUrl != null && bytes == null) {
                 Glide.with(this).load(coverUrl).placeholder(R.drawable.ic_empty_cover).error(R.drawable.ic_empty_cover).into(cover)
-                Glide.with(this).load(coverUrl).placeholder(R.mipmap.ic_launcher).error(R.mipmap.ic_launcher).into(miniCover)
+                if(count > 0) Glide.with(this).load(coverUrl).placeholder(R.mipmap.ic_launcher).error(R.mipmap.ic_launcher).into(miniCover) else miniCover.setImageResource(R.mipmap.ic_launcher)
                 updateProgress()
                 return
             }

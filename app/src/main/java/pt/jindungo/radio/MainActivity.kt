@@ -69,7 +69,16 @@ class MainActivity : Activity() {
     private lateinit var subtitle: TextView
     private var metadataOnly = false
     private var selectedMetadata: PublicCatalog.Track? = null
-    private var embedDialog: AlertDialog? = null
+    private lateinit var playerHost: FrameLayout
+    private lateinit var nativePlayer: View
+    private var embedPanel: LinearLayout? = null
+    private var embedWeb: android.webkit.WebView? = null
+    private var embedTrackId: String? = null
+    private var embedTracks: List<PublicCatalog.Track> = emptyList()
+    private var embedShuffle = false
+    private var embedBack: ImageButton? = null
+    private var embedNext: ImageButton? = null
+    private var embedRandom: ImageButton? = null
     private var localLoaded = false
     private var selectedSection = 0
     private var catalogRows: List<PublicCatalog.Entry> = emptyList()
@@ -139,7 +148,12 @@ class MainActivity : Activity() {
         super.attachBaseContext(base.createConfigurationContext(config))
     }
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) { refresh() }
+        override fun onEvents(player: Player, events: Player.Events) {
+            if(selectedMetadata != null && player.playWhenReady && player.mediaItemCount > 0) {
+                closeSunoEmbed(); selectedMetadata = null; embedTracks = emptyList()
+            }
+            refresh()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -208,7 +222,7 @@ class MainActivity : Activity() {
             val navIcon = getDrawable(navIcons[index])!!.mutate().apply { setBounds(0,0,dp(if(wide) 18 else 15),dp(if(wide) 18 else 15)) }
             item.setCompoundDrawables(navIcon,null,null,null)
             item.compoundDrawablePadding = dp(4)
-            item.textSize = if(compactDashboard) 12f else if(large) 14f else 10f
+            item.textSize = if(compactDashboard) 11f else if(large) 13f else 10f
             item.maxLines = 2
             item.gravity = if(large) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
             item.setPadding(dp(if(large) 7 else 3),0,dp(3),0)
@@ -249,9 +263,9 @@ class MainActivity : Activity() {
         times = label("0:00 / 0:00",12f,muted).apply { gravity = Gravity.END }
         right.addView(times)
         val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        previous = transport(R.drawable.ic_previous,R.string.previous) { controller?.seekToPreviousMediaItem() }
+        previous = transport(R.drawable.ic_previous,R.string.previous) { stepTrack(-1) }
         play = transport(R.drawable.ic_play,R.string.play,true) { togglePlayback() }
-        next = transport(R.drawable.ic_next,R.string.next) { controller?.seekToNextMediaItem() }
+        next = transport(R.drawable.ic_next,R.string.next) { stepTrack(1) }
         val mainPlaySize = metrics.playSize
         add(controls,previous,1f,48)
         controls.addView(play,LinearLayout.LayoutParams(dp(mainPlaySize),dp(mainPlaySize)).apply { setMargins(dp(2),dp(1),dp(2),dp(1)) })
@@ -259,7 +273,7 @@ class MainActivity : Activity() {
         if(wide) { previous.background = touch(Color.TRANSPARENT,8); next.background = touch(Color.TRANSPARENT,8) }
         right.addView(controls)
         val options = LinearLayout(this)
-        shuffle = transport(R.drawable.ic_shuffle,R.string.shuffle_off) { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+        shuffle = transport(R.drawable.ic_shuffle,R.string.shuffle_off) { toggleShuffle() }
         queue = button(getString(R.string.queue_count,0)) { showQueue() }
         if(wide) {
             queue.textSize = 11f
@@ -269,8 +283,10 @@ class MainActivity : Activity() {
         options.addView(shuffle,LinearLayout.LayoutParams(dp(48),dp(48)).apply { rightMargin = dp(4) })
         add(options,queue,1f,48); right.addView(options)
         player.addView(right,if(wide) LinearLayout.LayoutParams(0,-2,0.63f) else LinearLayout.LayoutParams(-1,-2))
-        playerView = if(wide) player else ScrollView(this).apply { addView(player); isFillViewport = true; isVerticalScrollBarEnabled = false }
-        main.addView(playerView,if(wide) LinearLayout.LayoutParams(0,-1,0.62f) else LinearLayout.LayoutParams(-1,-1))
+        nativePlayer = if(wide) player else ScrollView(this).apply { addView(player); isFillViewport = true; isVerticalScrollBarEnabled = false }
+        playerHost = FrameLayout(this).apply { addView(nativePlayer,FrameLayout.LayoutParams(-1,-1)) }
+        playerView = playerHost
+        main.addView(playerView,if(wide) LinearLayout.LayoutParams(0,-1,0.64f) else LinearLayout.LayoutParams(-1,-1))
         libraryPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; panel(this) }
         val libraryHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         catalogHeading = label(getString(R.string.songs),if(compactDashboard) 14f else 17f).apply { setTypeface(null,Typeface.BOLD); maxLines = 1 }
@@ -293,7 +309,7 @@ class MainActivity : Activity() {
         }
         libraryPanel.addView(queueList,LinearLayout.LayoutParams(-1,0,1f))
         main.addView(libraryPanel,when {
-            large -> LinearLayout.LayoutParams(0,-1,0.38f).apply { leftMargin = dp(4) }
+            large -> LinearLayout.LayoutParams(0,-1,0.36f).apply { leftMargin = dp(4) }
             wide -> LinearLayout.LayoutParams(0,-1,1f)
             else -> LinearLayout.LayoutParams(-1,-1)
         })
@@ -311,9 +327,9 @@ class MainActivity : Activity() {
         miniTitle = label(getString(R.string.no_track),13f).apply { maxLines = 2; setTypeface(null,Typeface.BOLD); setOnClickListener { showPlayer() } }
         miniArtist = label("",12f,muted).apply { maxLines = 1; setOnClickListener { showPlayer() } }
         footer.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(miniTitle); addView(miniArtist) },LinearLayout.LayoutParams(0,-2,1f))
-        miniPrevious = transport(R.drawable.ic_previous,R.string.previous) { controller?.seekToPreviousMediaItem() }
+        miniPrevious = transport(R.drawable.ic_previous,R.string.previous) { stepTrack(-1) }
         miniPlay = transport(R.drawable.ic_play,R.string.play,true) { togglePlayback() }
-        miniNext = transport(R.drawable.ic_next,R.string.next) { controller?.seekToNextMediaItem() }
+        miniNext = transport(R.drawable.ic_next,R.string.next) { stepTrack(1) }
         listOf(miniPrevious,miniPlay,miniNext).forEach {
             footer.addView(it,LinearLayout.LayoutParams(dp(48),dp(48)).apply { leftMargin = dp(3) })
         }
@@ -339,8 +355,11 @@ class MainActivity : Activity() {
     }
 
     private fun togglePlayback() {
-        val preview = selectedMetadata.takeIf { (controller?.mediaItemCount ?: 0) == 0 }
-        if(preview != null && SunoEmbed.url(preview.id) != null) { showSunoEmbed(preview); return }
+        val preview = selectedMetadata
+        if(preview != null && SunoEmbed.url(preview.id) != null) {
+            if(embedTrackId == preview.id) showPlayer() else showSunoEmbed(preview)
+            return
+        }
         controller?.let { p ->
             if(p.playWhenReady) p.pause() else if(p.mediaItemCount > 0) {
                 if(p.playbackState == Player.STATE_ENDED) p.seekToDefaultPosition(p.currentMediaItemIndex)
@@ -349,17 +368,50 @@ class MainActivity : Activity() {
         }
     }
 
-    // The visible player is served by Suno itself; no extraction, proxy, injected
-    // JavaScript, credentials, autoplay override or simulated media session.
+    private fun stepTrack(direction: Int) {
+        val selected = selectedMetadata
+        if(selected == null) {
+            if(direction < 0) controller?.seekToPreviousMediaItem() else controller?.seekToNextMediaItem()
+            return
+        }
+        val index = embedTracks.indexOfFirst { it.id == selected.id }
+        val nextIndex = EmbedSelection.nextIndex(embedTracks.size,index,direction,embedShuffle)
+        if(nextIndex == null) return
+        playCatalog(embedTracks,nextIndex)
+    }
+
+    private fun toggleShuffle() {
+        if(selectedMetadata != null) { embedShuffle = !embedShuffle; refresh() }
+        else controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+    }
+
+    private fun closeSunoEmbed() {
+        val web = embedWeb
+        embedWeb = null
+        embedTrackId = null
+        embedBack = null; embedNext = null; embedRandom = null
+        if(web != null) {
+            web.stopLoading(); web.onPause()
+            (web.parent as? ViewGroup)?.removeView(web)
+            web.destroy()
+        }
+        embedPanel?.let { playerHost.removeView(it) }
+        embedPanel = null
+        if(::nativePlayer.isInitialized) nativePlayer.visibility = View.VISIBLE
+    }
+
+    // The provider-owned player occupies the centre column; its own Play,
+    // Pause and seek remain visible and are controlled exclusively by Suno.
     private fun showSunoEmbed(track: PublicCatalog.Track) {
         val url = SunoEmbed.url(track.id) ?: return
-        embedDialog?.dismiss()
+        if(embedTrackId == track.id) { showPlayer(); return }
+        closeSunoEmbed()
         controller?.pause()
         val message = TextView(this).apply {
-            text = getString(R.string.embed_help)
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            setPadding(dp(12),dp(8),dp(12),dp(8))
+            setTextColor(Color.WHITE); textSize = 12f
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(6),dp(2),dp(6),dp(2))
+            text = getString(R.string.embed_inline_notice)
         }
         val web = android.webkit.WebView(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -388,23 +440,28 @@ class MainActivity : Activity() {
                 }
             }
         }
+        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        val back = transport(R.drawable.ic_previous,R.string.previous) { stepTrack(-1) }
+        val forward = transport(R.drawable.ic_next,R.string.next) { stepTrack(1) }
+        val random = transport(R.drawable.ic_shuffle,R.string.shuffle_off) { toggleShuffle() }
+        val stop = button(getString(R.string.embed_stop)) { closeSunoEmbed(); refresh() }
+        listOf(back,random,forward).forEach { controls.addView(it,LinearLayout.LayoutParams(0,dp(48),1f)) }
+        controls.addView(stop,LinearLayout.LayoutParams(0,dp(48),1.4f))
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            background = rounded(Color.argb(150,14,7,10),14)
+            setPadding(dp(3),dp(3),dp(3),dp(3))
             addView(message,LinearLayout.LayoutParams(-1,-2))
-            addView(web,LinearLayout.LayoutParams(-1,dp((resources.configuration.screenHeightDp-180).coerceIn(120,320))))
+            addView(web,LinearLayout.LayoutParams(-1,0,1f))
+            addView(controls,LinearLayout.LayoutParams(-1,dp(48)))
         }
-        val dialog = AlertDialog.Builder(this).setTitle(track.title).setView(panel)
-            .setNegativeButton(android.R.string.cancel,null).create()
-        dialog.setOnDismissListener {
-            web.stopLoading()
-            web.onPause()
-            (web.parent as? ViewGroup)?.removeView(web)
-            web.destroy()
-            if(embedDialog === dialog) embedDialog = null
-        }
-        embedDialog = dialog
-        dialog.show()
+        embedPanel = panel; embedWeb = web; embedTrackId = track.id
+        embedBack = back; embedNext = forward; embedRandom = random
+        nativePlayer.visibility = View.GONE
+        playerHost.addView(panel,FrameLayout.LayoutParams(-1,-1))
+        showPlayer()
         web.loadUrl(url)
+        refresh()
     }
 
     private fun showSettings() {
@@ -430,7 +487,7 @@ class MainActivity : Activity() {
                 if(profile != null) {
                     // A public profile is an artist selection, not a JSON/audio provider.
                     prefs.edit().putString("artist",profile).remove("catalog_provider").apply()
-                    if(!artistLabel.text.toString().equals(profile,true)) selectedMetadata = null
+                    if(!artistLabel.text.toString().equals(profile,true)) { closeSunoEmbed(); selectedMetadata = null; embedTracks = emptyList() }
                     artistLabel.text = profile; profileButton.text = profile; refreshArtistAvatar()
                     dialog.dismiss(); showCatalogSection(selectedSection)
                 } else if(value.isEmpty() || endpoint != null) {
@@ -511,11 +568,15 @@ class MainActivity : Activity() {
     private fun playCatalog(tracks: List<PublicCatalog.Track>,index: Int) {
         if(index !in tracks.indices) return
         if(tracks[index].audio == null) {
-            if((controller?.mediaItemCount ?: 0) == 0) { selectedMetadata = tracks[index]; showPlayer(); refresh() }
-            else if(SunoEmbed.url(tracks[index].id) != null) showSunoEmbed(tracks[index])
-            else Toast.makeText(this,R.string.stream_pending,Toast.LENGTH_SHORT).show()
+            controller?.pause(); pendingItems = null
+            selectedMetadata = tracks[index]
+            embedTracks = tracks.filter { it.audio == null && SunoEmbed.url(it.id) != null }
+            showPlayer()
+            if(SunoEmbed.url(tracks[index].id) != null) showSunoEmbed(tracks[index])
+            else { closeSunoEmbed(); refresh() }
             return
         }
+        closeSunoEmbed(); selectedMetadata = null; embedTracks = emptyList()
         val playable = tracks.filter { it.audio != null }
         pendingIndex = playable.indexOfFirst { it.id == tracks[index].id }.coerceAtLeast(0)
         pendingItems = playable.map { track ->
@@ -550,7 +611,7 @@ class MainActivity : Activity() {
                 addView(TextView(this@MainActivity).apply { textSize = 21f; setTextColor(Color.rgb(255,106,108)); gravity = Gravity.CENTER },LinearLayout.LayoutParams(dp(if(largeScreen) 14 else 26),dp(48)))
             }
             val item = rows[position]
-            val active = controller?.currentMediaItem?.mediaId?.let { it == item.id || it == "catalog:" + item.id } == true || ((controller?.mediaItemCount ?: 0) == 0 && selectedMetadata?.id == item.id)
+            val active = if(selectedMetadata != null) selectedMetadata?.id == item.id else controller?.currentMediaItem?.mediaId?.let { it == item.id || it == "catalog:" + item.id } == true
             row.background = if(active) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0xF5A00C1C.toInt(),0xE43C050C.toInt())).apply { cornerRadius = dp(12).toFloat(); setStroke(dp(2),Color.rgb(255,57,51)) } else rounded(Color.argb(220,23,17,21),12)
             val image = row.getChildAt(0) as ImageView
             val words = row.getChildAt(1) as LinearLayout
@@ -597,6 +658,7 @@ class MainActivity : Activity() {
 
     private fun playLocal(index: Int) {
         if(index !in localItems.indices) return
+        closeSunoEmbed(); selectedMetadata = null; embedTracks = emptyList()
         pendingIndex = index
         pendingItems = localItems
         showPlayer()
@@ -631,7 +693,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateProgress() {
-        val p = controller
+        val p = controller.takeIf { selectedMetadata == null }
         val duration = p?.duration ?: 0L
         val position = p?.currentPosition ?: 0L
         progress.isEnabled = duration > 0 && p?.isCurrentMediaItemSeekable == true
@@ -680,7 +742,7 @@ class MainActivity : Activity() {
                 if (handle == null) input.error = getString(R.string.invalid_artist)
                 else {
                     prefs.edit().putString("artist", handle).apply()
-                    if(!artistLabel.text.toString().equals(handle,true)) selectedMetadata = null
+                    if(!artistLabel.text.toString().equals(handle,true)) { closeSunoEmbed(); selectedMetadata = null; embedTracks = emptyList() }
                     artistLabel.text = handle
                     profileButton.text = handle
                     refreshArtistAvatar()
@@ -711,7 +773,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
-        embedDialog?.dismiss()
+        closeSunoEmbed()
         timer.removeCallbacks(tick)
         ++connectionGeneration
         controller?.removeListener(listener)
@@ -722,7 +784,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        embedDialog?.dismiss()
+        closeSunoEmbed()
         scanGeneration++
         catalogGeneration++
         catalogTask?.cancel(true)
@@ -808,10 +870,10 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        val p = controller
+        val preview = selectedMetadata
+        val p = controller.takeIf { preview == null }
         val count = p?.mediaItemCount ?: 0
         val remote = p?.currentMediaItem?.mediaId?.startsWith("catalog:") == true
-        val preview = selectedMetadata.takeIf { count == 0 }
         now.text = if(count > 0) p?.mediaMetadata?.title?.toString()?.let { if(remote) it else LocalLibrary.cleanTitle(it) } ?: getString(R.string.no_track) else preview?.title ?: getString(R.string.no_track)
         detail.text = if(count > 0) p?.playerError?.let { getString(R.string.playback_error,it.errorCodeName) }
             ?: p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_audio)
@@ -823,24 +885,31 @@ class MainActivity : Activity() {
         }
         val canEmbed = preview?.let { SunoEmbed.url(it.id) != null } == true
         play.isEnabled = count > 0 || canEmbed
-        previous.isEnabled = p?.hasPreviousMediaItem() == true
-        next.isEnabled = p?.hasNextMediaItem() == true
-        shuffle.isEnabled = count > 1
+        val previewIndex = embedTracks.indexOfFirst { it.id == preview?.id }
+        val canBack = if(canEmbed) EmbedSelection.canStep(embedTracks.size,previewIndex,-1,embedShuffle) else p?.hasPreviousMediaItem() == true
+        val canNext = if(canEmbed) EmbedSelection.canStep(embedTracks.size,previewIndex,1,embedShuffle) else p?.hasNextMediaItem() == true
+        val shuffleOn = if(canEmbed) embedShuffle else p?.shuffleModeEnabled == true
+        previous.isEnabled = canBack
+        next.isEnabled = canNext
+        shuffle.isEnabled = if(canEmbed) embedTracks.size > 1 else count > 1
+        embedBack?.isEnabled = canBack; embedNext?.isEnabled = canNext
+        embedRandom?.apply { isEnabled = embedTracks.size > 1; background = touch(if(shuffleOn) red else surface,10); contentDescription = getString(if(shuffleOn) R.string.shuffle_on else R.string.shuffle_off) }
+        listOfNotNull(embedBack,embedNext,embedRandom).forEach { it.alpha = if(it.isEnabled) 1f else 0.4f }
         queue.isEnabled = count > 0
         play.setImageResource(if(p?.playWhenReady == true) R.drawable.ic_pause else R.drawable.ic_play)
         play.contentDescription = getString(if(canEmbed) R.string.embed_play else if(p?.playWhenReady == true) R.string.pause else R.string.play)
-        shuffle.contentDescription = getString(if(p?.shuffleModeEnabled == true) R.string.shuffle_on else R.string.shuffle_off)
-        shuffle.background = touch(if(p?.shuffleModeEnabled == true) red else surface,10)
+        shuffle.contentDescription = getString(if(shuffleOn) R.string.shuffle_on else R.string.shuffle_off)
+        shuffle.background = touch(if(shuffleOn) red else surface,10)
         shuffle.alpha = if(shuffle.isEnabled) 1f else 0.40f
         queue.text = getString(R.string.queue_count,count)
         miniTitle.text = if(count > 0) now.text else preview?.title ?: getString(R.string.no_track)
         miniArtist.text = if(count > 0) p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_player)
-            else if(preview != null) preview.artist + " · " + getString(if(canEmbed) R.string.embed_play else R.string.stream_pending) else ""
+            else if(preview != null) preview.artist + " · " + getString(if(embedTrackId != null) R.string.embed_focus else if(canEmbed) R.string.embed_play else R.string.stream_pending) else ""
         miniPlay.isEnabled = play.isEnabled
         miniPrevious.isEnabled = previous.isEnabled
         miniNext.isEnabled = next.isEnabled
-        miniPlay.setImageResource(if(p?.playWhenReady == true) R.drawable.ic_pause else R.drawable.ic_play)
-        miniPlay.contentDescription = play.contentDescription
+        miniPlay.setImageResource(if(embedTrackId != null) R.drawable.ic_music_note else if(p?.playWhenReady == true) R.drawable.ic_pause else R.drawable.ic_play)
+        miniPlay.contentDescription = if(embedTrackId != null) getString(R.string.embed_focus) else play.contentDescription
         listOf(play,previous,next,miniPlay,miniPrevious,miniNext).forEach { it.alpha = if(it.isEnabled) 1f else 0.40f }
         catalogMessage.text = if(offlineView) (if(scanning) getString(R.string.scanning) else scanMessage.orEmpty()) else if(localView) "" else if(metadataOnly && catalogRows.isNotEmpty()) getString(R.string.embed_catalog_notice) else catalogState
         catalogMessage.visibility = if(catalogMessage.text.isEmpty()) View.GONE else View.VISIBLE

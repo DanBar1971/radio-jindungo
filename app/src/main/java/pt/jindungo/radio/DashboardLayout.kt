@@ -6,6 +6,6 @@ object DashboardLayout {
     fun metrics(widthDp: Int,heightDp: Int,landscape: Boolean): Metrics {
         if(!landscape) return Metrics(false,false,48,56,0,48,60)
         val compact = heightDp < 420 || widthDp < 900
-        return Metrics(true,compact,48,48,(widthDp * 0.19f).toInt().coerceIn(100,190),48,if(compact) 48 else 72)
+        return Metrics(true,compact,48,48,(widthDp * 0.145f).toInt().coerceIn(90,148),48,if(compact) 48 else 72)
     }
 }

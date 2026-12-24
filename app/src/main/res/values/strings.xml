@@ -54,5 +54,8 @@
     <string name="embed_play">Ouvir no leitor Suno</string>
     <string name="embed_help">Leitor Suno experimental. Toca em Play no leitor abaixo. Se o Suno impedir a reprodução ou pedir sessão, o acesso não está disponível. Fecha para parar.</string>
     <string name="embed_unavailable">Não foi possível carregar o leitor Suno.</string>
-    <string name="embed_catalog_notice">Seleciona uma música e prime Play para testar o leitor Suno.</string>
+    <string name="embed_catalog_notice">Escolhe uma música para abrir o leitor.</string>
+    <string name="embed_inline_notice">Leitor Suno · Play no leitor</string>
+    <string name="embed_stop">Parar</string>
+    <string name="embed_focus">Mostrar leitor Suno</string>
 </resources>

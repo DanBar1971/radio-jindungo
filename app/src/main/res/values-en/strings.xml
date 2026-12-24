@@ -54,5 +54,8 @@
     <string name="embed_play">Listen in Suno player</string>
     <string name="embed_help">Experimental Suno player. Tap Play below. If Suno blocks playback or requires sign-in, access is unavailable. Close to stop.</string>
     <string name="embed_unavailable">Unable to load the Suno player.</string>
-    <string name="embed_catalog_notice">Select a song and press Play to test the Suno player.</string>
+    <string name="embed_catalog_notice">Select a song to open the player.</string>
+    <string name="embed_inline_notice">Suno player · Tap Play</string>
+    <string name="embed_stop">Stop</string>
+    <string name="embed_focus">Show Suno player</string>
 </resources>

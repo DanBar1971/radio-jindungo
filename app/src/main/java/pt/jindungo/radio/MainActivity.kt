@@ -116,11 +116,12 @@ class MainActivity : Activity() {
     private var artwork: ByteArray? = null
     private var seeking = false
     private val timer = Handler(Looper.getMainLooper())
+    private var activityVisible = false
     private val tick = object : Runnable {
         override fun run() {
-            updateProgress()
+            if(activityVisible) updateProgress()
             pollEmbed()
-            timer.postDelayed(this, 750)
+            if(activityVisible || embedWeb != null) timer.postDelayed(this, 750)
         }
     }
     private val red = Color.rgb(209, 32, 39)
@@ -538,7 +539,11 @@ class MainActivity : Activity() {
     // labelled, visible playback control. No media URLs, network inspection,
     // injected bridges, hidden content or access credentials are read.
     private fun requestEmbedPlay() {
-        if(activeEmbed() == null) return
+        val web = activeEmbed() ?: return
+        if(embedState == "ended") {
+            web.evaluateJavascript(EmbedControl.RESET_END, null)
+            embedState = "unknown"
+        }
         autoplay.start(android.os.SystemClock.elapsedRealtime())
         embedAutoplayPending = true
         embedMessage?.setText(R.string.embed_starting)
@@ -593,11 +598,13 @@ class MainActivity : Activity() {
                 embedFailedObservation = embedLastObservation; embedFailedCommand = embedLastCommand
                 autoplay.cancel(); embedAutoplayPending = false
                 embedMessage?.setText(R.string.embed_manual_play)
-            } else if(state == "ended" && embedSeenPlaying) {
+            } else if(state == "ended" && (embedSeenPlaying || embedAutoplayPending)) {
                 autoplay.cancel(); embedAutoplayPending = false
                 embedSeenPlaying = false
                 val index = embedTracks.indexOfFirst { it.id == embedTrackId }
                 if(EmbedSelection.canStep(embedTracks.size,index,1,embedShuffle)) { stepTrack(1); return@evaluateJavascript }
+                // End of queue: do not leave the provider repeating the last track.
+                web.evaluateJavascript(EmbedControl.PAUSE, null)
             } else if(embedAutoplayPending) {
                 val nowMs = android.os.SystemClock.elapsedRealtime()
                 if(autoplay.expired(nowMs)) {
@@ -614,7 +621,7 @@ class MainActivity : Activity() {
     }
 
     private fun showEmbedDiagnostics() {
-        val report = "Radio Jindungo 0.3.6\n" +
+        val report = "Radio Jindungo 0.3.7\n" +
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
@@ -924,6 +931,8 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        activityVisible = true
+        timer.removeCallbacks(tick)
         timer.post(tick)
         val generation = ++connectionGeneration
         val future = MediaController.Builder(this,
@@ -941,8 +950,10 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
-        if(!isChangingConfigurations) closeSunoEmbed()
-        timer.removeCallbacks(tick)
+        activityVisible = false
+        // Home and screen lock are not explicit Stop. Keep the existing public
+        // player while Android retains this Activity; the provider/OS may suspend it.
+        if(embedWeb == null) timer.removeCallbacks(tick)
         ++connectionGeneration
         controller?.removeListener(listener)
         controller = null
@@ -951,7 +962,14 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
+    @Deprecated("Compatibility with pre-Android 12 root back navigation")
+    override fun onBackPressed() {
+        if(isTaskRoot && (embedWeb != null || controller?.playWhenReady == true)) moveTaskToBack(true)
+        else super.onBackPressed()
+    }
+
     override fun onDestroy() {
+        timer.removeCallbacks(tick)
         closeSunoEmbed()
         scanGeneration++
         catalogGeneration++
@@ -1032,6 +1050,7 @@ class MainActivity : Activity() {
         val items = pendingItems ?: return
         pendingItems = null
         selectedMetadata = null
+        p.repeatMode = Player.REPEAT_MODE_OFF
         p.setMediaItems(items,pendingIndex.coerceIn(items.indices),0L)
         p.prepare()
         p.play()

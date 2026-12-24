@@ -65,4 +65,5 @@
     <string name="embed_copy">Copiar</string>
     <string name="live_profile_count">Perfil Suno experimental · %1$d</string>
     <string name="live_profile_failed">No se pudo consultar el perfil Suno. La interfaz no oficial puede no estar disponible.</string>
+    <string name="catalog_progress_count">Cargando catálogo… %1$d/%2$d</string>
 </resources>

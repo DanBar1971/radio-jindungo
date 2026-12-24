@@ -36,6 +36,15 @@ class SunoPublicProfileTest {
             SunoPublicProfile.load("@test",0,{ url -> page(if(url.endsWith("page=1")) 1 else 2,3,song(1)) })
         }
     }
+    @Test fun reportsProgressAndSortsActualDates() {
+        val updates = mutableListOf<SunoPublicProfile.Progress>()
+        val r = SunoPublicProfile.load("test",0,{ url ->
+            if(url.endsWith("page=1")) page(1,2,song(1).put("created_at","2026-12-20T08:00:00Z"))
+            else page(2,2,song(2).put("created_at","2026-12-24T16:53:19Z"))
+        },progress={ updates.add(it) })
+        assertEquals(listOf(1,2),updates.map { it.loaded })
+        assertEquals(listOf("Song 2","Song 1"),r.entries.map { it.title })
+    }
     @Test fun freshRequestsReflectNewTrack() {
         val first = SunoPublicProfile.load("test",0,{ page(1,1,song(1)) })
         val second = SunoPublicProfile.load("test",0,{ page(1,2,song(2),song(1)) })

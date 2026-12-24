@@ -109,6 +109,11 @@ class MainActivity : Activity() {
     private var catalogTask: java.util.concurrent.Future<*>? = null
     private val catalogWorker = Executors.newSingleThreadExecutor()
     private var catalogState = ""
+    private var catalogLoading = false
+    private var catalogLoaded = 0
+    private var catalogTotal = 0
+    private var catalogQueueGeneration = -1
+    private lateinit var catalogProgress: ProgressBar
     private var remoteCover: String? = null
     private var pendingIndex = 0
     private val worker = Executors.newSingleThreadExecutor()
@@ -341,10 +346,16 @@ class MainActivity : Activity() {
         localPick = button("+") { showLocalSources() }.apply { contentDescription = getString(R.string.folder_pick); textSize = 23f; visibility = View.GONE }
         libraryHeader.addView(localPick,LinearLayout.LayoutParams(dp(48),dp(48)))
         libraryPanel.addView(libraryHeader)
-        subtitle = label("",11f,Color.rgb(255,115,112)).apply { setPadding(dp(3),0,dp(3),dp(2)); maxLines = 1; visibility = if(wide) View.GONE else View.VISIBLE }
+        subtitle = label("",11f,Color.rgb(255,115,112)).apply { setPadding(dp(3),0,dp(3),dp(2)); maxLines = 1; visibility = View.VISIBLE }
         libraryPanel.addView(subtitle)
         catalogMessage = label("",if(wide) 11f else 13f,muted).apply { maxLines = if(wide) 2 else 4 }
         libraryPanel.addView(catalogMessage)
+        catalogProgress = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true; visibility = View.GONE
+            progressTintList = ColorStateList.valueOf(red)
+            indeterminateTintList = ColorStateList.valueOf(red)
+        }
+        libraryPanel.addView(catalogProgress,LinearLayout.LayoutParams(-1,dp(8)))
         queueList = ListView(this).apply {
             divider = null; dividerHeight = dp(2); clipToPadding = false; setPadding(dp(1),dp(1),dp(1),dp(2)); isVerticalScrollBarEnabled = true
             setOnItemClickListener { _,_,index,_ ->
@@ -579,8 +590,15 @@ class MainActivity : Activity() {
     }
 
     private fun pollEmbed() {
-        val web = activeEmbed() ?: return
-        if(embedPollBusy) return
+        val web = activeEmbed() ?: run {
+            if(embedAutoplayPending && autoplay.expired(android.os.SystemClock.elapsedRealtime())) {
+                embedAutoplayPending = false; autoplay.cancel()
+                embedFailedCommand = "page-timeout"
+                embedMessage?.setText(R.string.embed_manual_play)
+            }
+            return
+        }
+        if(embedPollBusy || embedCommandBusy) return
         embedPollBusy = true
         web.evaluateJavascript(EmbedControl.STATE) { result ->
             if(embedWeb !== web || activeEmbed() !== web) return@evaluateJavascript
@@ -615,28 +633,57 @@ class MainActivity : Activity() {
                     embedMessage?.setText(R.string.embed_manual_play)
                 } else {
                     embedMessage?.setText(R.string.embed_starting)
-                    attemptEmbedPlay(web)
+                    val ready = parts.firstOrNull { it.startsWith("ready=") }?.substringAfter("=")?.toIntOrNull() ?: -1
+                    val oneAudio = parts.contains("audio=1")
+                    if(autoplay.canRecover(nowMs,state == "paused" && oneAudio && ready >= 1)) {
+                        autoplay.markRecovery()
+                        embedCommandBusy = true
+                        web.evaluateJavascript(EmbedControl.RECOVER) { outcome ->
+                            if(embedWeb !== web || activeEmbed() !== web) return@evaluateJavascript
+                            embedCommandBusy = false
+                            embedLastCommand = "recovery:" + outcome?.trim('"').orEmpty()
+                        }
+                    } else attemptEmbedPlay(web)
                 }
             }
             if(changed) refresh()
         }
     }
 
+    private fun fitDialog(dialog: AlertDialog) {
+        val available = window.decorView.width.takeIf { it > 0 } ?: dp(resources.configuration.screenWidthDp)
+        dialog.window?.apply {
+            setGravity(Gravity.CENTER)
+            setLayout((available - dp(32)).coerceAtLeast(dp(180)).coerceAtMost(dp(480)),ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+    }
+
+    private fun dialogInput(input: EditText): View {
+        input.minimumWidth = 0
+        input.minWidth = 0
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16),dp(4),dp(16),dp(4))
+            addView(input,LinearLayout.LayoutParams(-1,-2))
+        }
+    }
+
     private fun showEmbedDiagnostics() {
-        val report = "Radio Jindungo 0.3.8\n" +
+        val report = "Radio Jindungo 0.3.9\n" +
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
             "Observation: " + embedLastObservation + "\n" +
             "Playing observed: " + embedSeenPlaying + "\n" +
             "Last failure command: " + embedFailedCommand + "\n" +
-            "Last failure observation: " + embedFailedObservation
-        AlertDialog.Builder(this).setTitle(R.string.embed_diagnostics)
+            "Last failure observation: " + embedFailedObservation + "\nCatalog: " + catalogLoaded + "/" + catalogTotal + "\nLoading: " + catalogLoading
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.embed_diagnostics)
             .setMessage(report).setPositiveButton(android.R.string.ok,null)
             .setNeutralButton(R.string.embed_copy) { _,_ ->
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Radio Jindungo",report))
-            }.show()
+            }.create()
+        dialog.show(); fitDialog(dialog)
     }
 
     private fun showSettings() {
@@ -652,7 +699,7 @@ class MainActivity : Activity() {
             setText(PublicCatalog.endpoint(prefs.getString("catalog_provider","").orEmpty()) ?: RadioPreferences.profileUrl(artistLabel.text.toString()) ?: RadioPreferences.DEFAULT_PROFILE_URL); hint = RadioPreferences.DEFAULT_PROFILE_URL
         }
         val dialog = AlertDialog.Builder(this).setTitle(R.string.catalog_provider)
-            .setMessage(R.string.catalog_provider_help).setView(input)
+            .setMessage(R.string.catalog_provider_help).setView(dialogInput(input))
             .setPositiveButton(R.string.save,null).setNegativeButton(android.R.string.cancel,null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -671,7 +718,7 @@ class MainActivity : Activity() {
                 } else input.error = getString(R.string.catalog_provider_invalid)
             }
         }
-        dialog.show()
+        dialog.show(); fitDialog(dialog)
     }
 
     private fun updatePanels() {
@@ -693,6 +740,7 @@ class MainActivity : Activity() {
         selectedSection = section
         collectionTracks = null
         catalogRows = emptyList()
+        catalogLoading = false; catalogLoaded = 0; catalogTotal = 0
         catalogHeading.setText(intArrayOf(R.string.songs,R.string.albums,R.string.playlists)[section])
         navButtons.forEachIndexed { i,v -> v.background = touch(if(i == section) red else surface,10) }
         updatePanels()
@@ -705,15 +753,33 @@ class MainActivity : Activity() {
             refresh()
             return
         }
+        catalogLoading = true
         catalogState = getString(R.string.catalog_loading)
         refresh()
         catalogTask = catalogWorker.submit {
-            val result = runCatching { if(provider.isBlank()) SunoPublicProfile.load(handle,section) else SunoPublicProfile.Result(PublicCatalog.load(provider,handle,section),null) }
+            val result = runCatching {
+                if(provider.isBlank()) SunoPublicProfile.load(handle,section) { page ->
+                    runOnUiThread {
+                        if(isDestroyed || generation != catalogGeneration) return@runOnUiThread
+                        catalogLoaded = page.loaded; catalogTotal = page.total
+                        catalogRows = page.entries; metadataOnly = true
+                        subtitle.text = getString(R.string.live_profile_count,catalogRows.size)
+                        if(liveAvatarHandle != handle || liveAvatarUrl != page.avatar) {
+                            liveAvatarHandle = handle; liveAvatarUrl = page.avatar
+                            loadedAvatarHandle = null; refreshArtistAvatar()
+                        }
+                        extendCatalogQueue(generation)
+                        refresh()
+                    }
+                } else SunoPublicProfile.Result(PublicCatalog.load(provider,handle,section),null)
+            }
             runOnUiThread {
                 if(isDestroyed || generation != catalogGeneration) return@runOnUiThread
                 val data = result.getOrNull()
-                catalogRows = data?.entries.orEmpty()
+                catalogLoading = false
+                if(data != null) catalogRows = data.entries
                 metadataOnly = provider.isBlank()
+                extendCatalogQueue(generation)
                 subtitle.text = if(data != null && metadataOnly) getString(R.string.live_profile_count,catalogRows.size) else ""
                 if(data != null && metadataOnly) {
                     liveAvatarHandle = handle
@@ -728,7 +794,14 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun extendCatalogQueue(generation: Int) {
+        if(catalogQueueGeneration != generation || selectedSection != 0 || selectedMetadata == null) return
+        val tracks = catalogRows.mapNotNull { it.tracks.firstOrNull() }.filter { it.audio == null && SunoEmbed.url(it.id) != null }
+        if(tracks.any { it.id == selectedMetadata?.id }) embedTracks = tracks
+    }
+
     private fun selectCatalogEntry(index: Int) {
+        catalogQueueGeneration = if(selectedSection == 0 && collectionTracks == null) catalogGeneration else -1
         val members = collectionTracks
         if(members != null) {
             if(index in members.indices) playCatalog(members,index)
@@ -806,6 +879,7 @@ class MainActivity : Activity() {
     }
 
     private fun openLocalLibrary() {
+        catalogLoading = false
         catalogGeneration++
         catalogTask?.cancel(true)
         offlineView = true
@@ -863,6 +937,7 @@ class MainActivity : Activity() {
 
     private fun showQueue() {
         val p = controller ?: return
+        catalogLoading = false; catalogGeneration++; catalogTask?.cancel(true)
         localView = true
         offlineView = false
         localPick.visibility = View.GONE
@@ -917,7 +992,7 @@ class MainActivity : Activity() {
     private fun chooseArtist() {
         val prefs = getSharedPreferences("radio", MODE_PRIVATE)
         val input = EditText(this).apply { setSingleLine(true); setText(RadioPreferences.profileUrl(artistLabel.text.toString()) ?: RadioPreferences.DEFAULT_PROFILE_URL); hint = RadioPreferences.DEFAULT_PROFILE_URL }
-        val dialog = AlertDialog.Builder(this).setTitle(R.string.change_artist).setView(input)
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.change_artist).setView(dialogInput(input))
             .setPositiveButton(R.string.save, null).setNegativeButton(android.R.string.cancel, null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -934,7 +1009,7 @@ class MainActivity : Activity() {
                 }
             }
         }
-        dialog.show()
+        dialog.show(); fitDialog(dialog)
     }
 
     override fun onStart() {
@@ -1107,7 +1182,17 @@ class MainActivity : Activity() {
         miniPlay.setImageResource(if(playing) R.drawable.ic_pause else R.drawable.ic_play)
         miniPlay.contentDescription = play.contentDescription
         listOf(play,previous,next,miniPlay,miniPrevious,miniNext).forEach { it.alpha = if(it.isEnabled) 1f else 0.40f }
-        catalogMessage.text = if(offlineView) (if(scanning) getString(R.string.scanning) else scanMessage.orEmpty()) else if(localView) "" else if(metadataOnly && catalogRows.isNotEmpty()) getString(R.string.embed_catalog_notice) else catalogState
+        val loading = catalogLoading && !offlineView && !localView
+        catalogProgress.visibility = if(loading) View.VISIBLE else View.GONE
+        if(loading) {
+            catalogProgress.isIndeterminate = catalogTotal <= 0
+            if(catalogTotal > 0) { catalogProgress.max = catalogTotal; catalogProgress.progress = catalogLoaded }
+        }
+        catalogMessage.text = if(offlineView) (if(scanning) getString(R.string.scanning) else scanMessage.orEmpty()) else if(localView) ""
+            else if(loading && catalogTotal > 0) getString(R.string.catalog_progress_count,catalogLoaded,catalogTotal)
+            else if(loading) getString(R.string.catalog_loading)
+            else if(catalogState == getString(R.string.live_profile_failed)) catalogState
+            else if(metadataOnly && catalogRows.isNotEmpty()) getString(R.string.embed_catalog_notice) else catalogState
         catalogMessage.visibility = if(catalogMessage.text.isEmpty()) View.GONE else View.VISIBLE
         queueList?.let { list ->
             val rows = if(offlineView) localItems.map { m -> LibraryRow(m.mediaId,m.mediaMetadata.title?.toString().orEmpty(),m.mediaMetadata.artist?.toString() ?: getString(R.string.local_audio),m.mediaMetadata.artworkUri?.toString(),"▶") }

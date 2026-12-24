@@ -54,3 +54,9 @@ const pause=audio(4,false),p=session(pause);
 pause.currentTime=40;p.state();pause.paused=true;
 assert.match(p.state(),/^paused/,'pause is not completion');
 console.log('Sticky end and loop regression fixtures passed');
+
+const recovery=audio(4,true);assert.equal(run('RECOVER',[],[recovery]),'media-requested');assert.equal(recovery.plays,1);
+const unready=audio(0,true);assert.equal(run('RECOVER',[],[unready]),'waiting');assert.equal(unready.plays,0);
+const running=audio(4,false);assert.equal(run('RECOVER',[],[running]),'waiting');assert.equal(running.plays,0);
+assert.equal(run('RECOVER',[],[audio(4,true),audio(4,true)]),'waiting');
+console.log('Non-toggle recovery fixtures passed');

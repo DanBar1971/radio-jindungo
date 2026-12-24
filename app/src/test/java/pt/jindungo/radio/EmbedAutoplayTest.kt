@@ -14,6 +14,13 @@ class EmbedAutoplayTest {
         assertFalse(a.shouldAttempt(11100))
         assertTrue(a.expired(11100))
     }
+    @Test fun dispatchedToggleIsNeverRepeated() {
+        val a = EmbedAutoplay()
+        a.start(0); a.recordAttempt(0); a.markDispatched()
+        assertFalse(a.shouldAttempt(3000)); assertFalse(a.expired(10000))
+        assertTrue(a.expired(15000))
+        a.start(16000); assertTrue(a.shouldAttempt(16000))
+    }
     @Test fun cancelPreventsRetryAndNewSelectionResets() {
         val a = EmbedAutoplay()
         a.start(0); a.recordAttempt(0); a.cancel()

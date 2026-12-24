@@ -82,6 +82,8 @@ class MainActivity : Activity() {
     private val autoplay = EmbedAutoplay()
     private var embedLastCommand = "none"
     private var embedLastObservation = "none"
+    private var embedFailedObservation = "none"
+    private var embedFailedCommand = "none"
     private var embedPollBusy = false
     private var embedCommandBusy = false
     private var embedTracks: List<PublicCatalog.Track> = emptyList()
@@ -458,6 +460,7 @@ class MainActivity : Activity() {
         controller?.pause()
         embedAutoplayPending = true
         embedLastCommand = "none"; embedLastObservation = "none"
+        embedFailedObservation = "none"; embedFailedCommand = "none"
         autoplay.start(android.os.SystemClock.elapsedRealtime())
         val message = TextView(this).apply {
             setTextColor(Color.WHITE); textSize = 12f
@@ -552,8 +555,10 @@ class MainActivity : Activity() {
             if(embedWeb !== web || activeEmbed() !== web) return@evaluateJavascript
             embedCommandBusy = false
             embedLastCommand = result?.trim('"') ?: "unknown"
-            // A request alone is NOT evidence that the song started.
+            // Do not toggle a second time after dispatch; await actual playback.
+            if(embedLastCommand in listOf("button-requested","icon-requested","media-requested")) autoplay.markDispatched()
             if(embedLastCommand == "blocked") {
+                embedFailedObservation = embedLastObservation; embedFailedCommand = embedLastCommand
                 autoplay.cancel(); embedAutoplayPending = false
                 embedMessage?.setText(R.string.embed_manual_play)
             }
@@ -576,7 +581,7 @@ class MainActivity : Activity() {
             val observation = result?.trim('"').orEmpty()
             val parts = observation.split('|')
             val state = parts.firstOrNull().orEmpty()
-            embedLastObservation = observation.take(160)
+            embedLastObservation = observation.take(240)
             if(state !in listOf("playing","paused","ended","loading","unknown","blocked")) return@evaluateJavascript
             val changed = state != embedState
             embedState = state
@@ -585,6 +590,7 @@ class MainActivity : Activity() {
                 embedSeenPlaying = true
                 embedMessage?.setText(R.string.embed_playing)
             } else if(state == "blocked") {
+                embedFailedObservation = embedLastObservation; embedFailedCommand = embedLastCommand
                 autoplay.cancel(); embedAutoplayPending = false
                 embedMessage?.setText(R.string.embed_manual_play)
             } else if(state == "ended" && embedSeenPlaying) {
@@ -595,6 +601,7 @@ class MainActivity : Activity() {
             } else if(embedAutoplayPending) {
                 val nowMs = android.os.SystemClock.elapsedRealtime()
                 if(autoplay.expired(nowMs)) {
+                    embedFailedObservation = embedLastObservation; embedFailedCommand = embedLastCommand
                     autoplay.cancel(); embedAutoplayPending = false
                     embedMessage?.setText(R.string.embed_manual_play)
                 } else {
@@ -607,12 +614,14 @@ class MainActivity : Activity() {
     }
 
     private fun showEmbedDiagnostics() {
-        val report = "Radio Jindungo 0.3.5\n" +
+        val report = "Radio Jindungo 0.3.6\n" +
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
             "Observation: " + embedLastObservation + "\n" +
-            "Playing observed: " + embedSeenPlaying
+            "Playing observed: " + embedSeenPlaying + "\n" +
+            "Last failure command: " + embedFailedCommand + "\n" +
+            "Last failure observation: " + embedFailedObservation
         AlertDialog.Builder(this).setTitle(R.string.embed_diagnostics)
             .setMessage(report).setPositiveButton(android.R.string.ok,null)
             .setNeutralButton(R.string.embed_copy) { _,_ ->

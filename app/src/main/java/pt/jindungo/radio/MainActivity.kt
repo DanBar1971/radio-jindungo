@@ -76,6 +76,7 @@ class MainActivity : Activity() {
     private lateinit var catalogHeading: TextView
     private lateinit var navButtons: ArrayList<Button>
     private var largeScreen = false
+    private var compactDashboard = false
     private var browsing = true
     private var collectionTracks: List<PublicCatalog.Track>? = null
     private var catalogGeneration = 0
@@ -144,10 +145,12 @@ class MainActivity : Activity() {
         val wide = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val screenW = resources.configuration.screenWidthDp
         val screenH = resources.configuration.screenHeightDp
-        val large = wide && screenW >= 760 && screenH >= 400
+        val metrics = DashboardLayout.metrics(screenW,screenH,wide)
+        val large = metrics.threeColumns
+        compactDashboard = metrics.compact
         largeScreen = large
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(10),dp(6),dp(10),dp(6))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(4),dp(3),dp(4),dp(3))
             background = NeonDashboardBackground()
         }
         fun label(value: String, size: Float, color: Int = Color.WHITE) = TextView(this).apply {
@@ -157,29 +160,28 @@ class MainActivity : Activity() {
         fun add(row: LinearLayout, view: View, weight: Float = 1f, height: Int = 48) {
             row.addView(view,LinearLayout.LayoutParams(0,dp(height),weight).apply { setMargins(dp(3),dp(2),dp(3),dp(2)) })
         }
-        fun panel(view: LinearLayout) { view.background = rounded(Color.argb(175,14,7,10),18); view.setPadding(dp(6),dp(4),dp(6),dp(4)) }
+        fun panel(view: LinearLayout) { view.background = rounded(Color.argb(150,14,7,10),14); view.setPadding(dp(4),dp(3),dp(4),dp(3)) }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        if(!large) {
-            header.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher); contentDescription = "Radio Jindungo" },LinearLayout.LayoutParams(dp(38),dp(38)))
-            header.addView(label("RADIO JINDUNGO",if(wide) 16f else 19f).apply {
-                setTypeface(null,Typeface.BOLD); maxLines = 1; setPadding(dp(6),0,0,0)
-            },LinearLayout.LayoutParams(0,-2,1f))
-        } else {
-            header.addView(label(getString(R.string.public_artist),14f,muted).apply {
-                setPadding(dp(10),0,dp(6),0)
-            },LinearLayout.LayoutParams(-2,-2))
-        }
+        val headerHeight = metrics.headerHeight
+        val footerHeight = metrics.footerHeight
+        header.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Radio Jindungo" },LinearLayout.LayoutParams(dp(if(wide) 32 else 36),dp(if(wide) 32 else 36)))
+        header.addView(label("RADIO JINDUNGO",if(wide) 14f else 17f).apply {
+            setTypeface(null,Typeface.BOLD); maxLines = 1; setPadding(dp(5),0,0,0)
+        },LinearLayout.LayoutParams(0,-2,1f))
         artistLabel = label(prefs.getString("artist","@dj_jindungo") ?: "@dj_jindungo",13f,muted)
-        profileButton = button(artistLabel.text.toString()) { chooseArtist() }
-        profileButton.background = touch(Color.rgb(79,11,21),14)
-        if(wide) header.addView(profileButton,LinearLayout.LayoutParams(if(large) 0 else -2,dp(48),if(large) 1f else 0f))
-        if(large) header.addView(button("⇄  " + getString(R.string.change_artist)) { chooseArtist() },LinearLayout.LayoutParams(-2,dp(48)))
-        header.addView(button(if(large) "⚙" else getString(R.string.settings)) { showSettings() }.apply { contentDescription = getString(R.string.settings) },LinearLayout.LayoutParams(if(large) dp(48) else -2,dp(48)))
-        root.addView(header)
+        profileButton = button(artistLabel.text.toString()) { chooseArtist() }.apply {
+            textSize = if(wide) 12f else 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            background = touch(Color.rgb(79,11,21),10)
+        }
+        if(wide) header.addView(profileButton,LinearLayout.LayoutParams(dp((screenW * 0.23f).toInt().coerceIn(118,210)),dp(headerHeight)).apply { rightMargin = dp(4) })
+        header.addView(button(if(wide) "⚙" else getString(R.string.settings)) { showSettings() }.apply {
+            contentDescription = getString(R.string.settings); background = touch(surface,10)
+        },LinearLayout.LayoutParams(if(wide) dp(48) else -2,dp(headerHeight)))
+        root.addView(header,LinearLayout.LayoutParams(-1,dp(headerHeight)))
         if(!wide) root.addView(profileButton,LinearLayout.LayoutParams(-1,dp(48)))
         val main = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        val nav = LinearLayout(this).apply { orientation = if(large) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL }
-        if(large) {
+        val nav = LinearLayout(this).apply { orientation = if(large) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        if(large && !compactDashboard) {
             val brand = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "Radio Jindungo"
@@ -195,20 +197,22 @@ class MainActivity : Activity() {
                 if(index == 3) openLocalLibrary()
                 else {
                     selectedSection = index
-                    navButtons.forEachIndexed { i,v -> v.background = touch(if(i == index) red else surface,26) }
+                    navButtons.forEachIndexed { i,v -> v.background = touch(if(i == index) red else surface,10) }
                     showCatalogSection(index)
                 }
             }
-            navButtons.add(item); item.background = touch(if(index == 0) red else surface,26)
-            item.setCompoundDrawablesWithIntrinsicBounds(if(large) navIcons[index] else 0,if(large) 0 else navIcons[index],0,0)
-            item.compoundDrawablePadding = dp(2)
-            item.textSize = if(large) 15f else 11f
+            navButtons.add(item); item.background = touch(if(index == 0) red else surface,10)
+            val navIcon = getDrawable(navIcons[index])!!.mutate().apply { setBounds(0,0,dp(if(wide) 18 else 15),dp(if(wide) 18 else 15)) }
+            item.setCompoundDrawables(navIcon,null,null,null)
+            item.compoundDrawablePadding = dp(4)
+            item.textSize = if(compactDashboard) 12f else if(large) 14f else 10f
+            item.maxLines = 2
             item.gravity = if(large) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
-            if(large) item.setPadding(dp(12),0,dp(8),0)
-            if(large) nav.addView(item,LinearLayout.LayoutParams(-1,dp(48)).apply { bottomMargin = dp(4) })
-            else add(nav,item,1f,56)
+            item.setPadding(dp(if(large) 7 else 3),0,dp(3),0)
+            if(large) nav.addView(item,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { bottomMargin = dp(3) })
+            else add(nav,item,1f,48)
         }
-        if(large) main.addView(nav,LinearLayout.LayoutParams(0,-1,0.19f).apply { rightMargin = dp(6) })
+        if(large) main.addView(ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(nav,FrameLayout.LayoutParams(-1,-2)) },LinearLayout.LayoutParams(dp(metrics.navWidth),-1).apply { rightMargin = dp(4) })
         else root.addView(nav)
         val player = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; panel(this) }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
@@ -217,14 +221,14 @@ class MainActivity : Activity() {
             background = rounded(surface,14); clipToOutline = true
         }
         setFallbackArt(cover)
-        val size = if(large) minOf((screenW * 0.18f).toInt(),screenH-180).coerceIn(84,250)
-            else if(wide) minOf((screenW * 0.36f).toInt(),screenH-140).coerceIn(64,230)
-            else (screenW - 100).coerceIn(130,300)
-        left.addView(cover,LinearLayout.LayoutParams(dp(size),dp(size)))
-        player.addView(left,if(wide) LinearLayout.LayoutParams(0,-1,if(large) 0.40f else 0.43f) else LinearLayout.LayoutParams(-1,-2))
+        val size = (screenW - 100).coerceIn(130,300)
+        // The cover is bounded by the measured column, not by raw screen pixels.
+        if(wide) { cover.adjustViewBounds = true; left.addView(cover,LinearLayout.LayoutParams(-1,-1)) }
+        else left.addView(cover,LinearLayout.LayoutParams(dp(size),dp(size)))
+        player.addView(left,if(wide) LinearLayout.LayoutParams(0,-1,0.37f) else LinearLayout.LayoutParams(-1,-2))
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6),dp(2),dp(6),dp(2)) }
-        now = label(getString(R.string.no_track),if(wide) 20f else 25f).apply { setTypeface(null,Typeface.BOLD) }
-        detail = label(getString(R.string.catalog_pending),14f,muted).apply { maxLines = 1 }
+        now = label(getString(R.string.no_track),if(compactDashboard) 15f else if(wide) 19f else 24f).apply { setTypeface(null,Typeface.BOLD) }
+        detail = label(getString(R.string.catalog_pending),if(compactDashboard) 11f else 13f,muted).apply { maxLines = if(wide) 1 else 2 }
         right.addView(now); right.addView(detail)
         progress = SeekBar(this).apply {
             max = 1000; isEnabled = false; progressTintList = ColorStateList.valueOf(Color.rgb(255,39,43)); progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(85,67,71)); thumbTintList = ColorStateList.valueOf(Color.WHITE)
@@ -238,39 +242,44 @@ class MainActivity : Activity() {
                 }
             })
         }
-        right.addView(progress,LinearLayout.LayoutParams(-1,dp(28)))
+        right.addView(progress,LinearLayout.LayoutParams(-1,dp(if(compactDashboard) 24 else 28)))
         times = label("0:00 / 0:00",12f,muted).apply { gravity = Gravity.END }
         right.addView(times)
         val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
         previous = transport(R.drawable.ic_previous,R.string.previous) { controller?.seekToPreviousMediaItem() }
         play = transport(R.drawable.ic_play,R.string.play,true) { togglePlayback() }
         next = transport(R.drawable.ic_next,R.string.next) { controller?.seekToNextMediaItem() }
-        val mainPlaySize = if(large && screenW >= 1000) 78 else 60
-        add(controls,previous,1f,52)
-        controls.addView(play,LinearLayout.LayoutParams(dp(mainPlaySize),dp(mainPlaySize)).apply { setMargins(dp(4),dp(4),dp(4),dp(4)) })
-        add(controls,next,1f,52)
+        val mainPlaySize = metrics.playSize
+        add(controls,previous,1f,48)
+        controls.addView(play,LinearLayout.LayoutParams(dp(mainPlaySize),dp(mainPlaySize)).apply { setMargins(dp(2),dp(1),dp(2),dp(1)) })
+        add(controls,next,1f,48)
+        if(wide) { previous.background = touch(Color.TRANSPARENT,8); next.background = touch(Color.TRANSPARENT,8) }
         right.addView(controls)
         val options = LinearLayout(this)
         shuffle = button(getString(R.string.shuffle_off)) { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
         queue = button(getString(R.string.queue_count,0)) { showQueue() }
-        add(options,shuffle); add(options,queue); right.addView(options)
-        player.addView(right,if(wide) LinearLayout.LayoutParams(0,-1,0.60f) else LinearLayout.LayoutParams(-1,-2))
-        playerView = ScrollView(this).apply { addView(player); isFillViewport = true; isVerticalScrollBarEnabled = false }
-        main.addView(playerView,if(wide) LinearLayout.LayoutParams(0,-1,if(large) 0.54f else 1f) else LinearLayout.LayoutParams(-1,-1))
+        if(wide) {
+            shuffle.textSize = 11f; queue.textSize = 11f
+            shuffle.background = touch(surface,10); queue.background = touch(surface,10)
+        }
+        add(options,shuffle,1f,48); add(options,queue,1f,48); right.addView(options)
+        player.addView(right,if(wide) LinearLayout.LayoutParams(0,-2,0.63f) else LinearLayout.LayoutParams(-1,-2))
+        playerView = if(wide) player else ScrollView(this).apply { addView(player); isFillViewport = true; isVerticalScrollBarEnabled = false }
+        main.addView(playerView,if(wide) LinearLayout.LayoutParams(0,-1,0.62f) else LinearLayout.LayoutParams(-1,-1))
         libraryPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; panel(this) }
         val libraryHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        catalogHeading = label(getString(R.string.songs),17f).apply { setTypeface(null,Typeface.BOLD) }
+        catalogHeading = label(getString(R.string.songs),if(compactDashboard) 14f else 17f).apply { setTypeface(null,Typeface.BOLD); maxLines = 1 }
         libraryHeader.addView(catalogHeading,LinearLayout.LayoutParams(0,-2,1f))
         libraryHeader.addView(button("↻") { if(offlineView) restoreLocal() else if(localView) refresh() else showCatalogSection(selectedSection) }.apply { contentDescription = getString(R.string.refresh_catalog); textSize = 24f },LinearLayout.LayoutParams(dp(48),dp(48)))
         localPick = button("+") { showLocalSources() }.apply { contentDescription = getString(R.string.folder_pick); textSize = 23f; visibility = View.GONE }
         libraryHeader.addView(localPick,LinearLayout.LayoutParams(dp(48),dp(48)))
         libraryPanel.addView(libraryHeader)
-        subtitle = label("",12f,Color.rgb(255,115,112)).apply { setPadding(dp(6),0,dp(6),dp(4)); maxLines = 1 }
+        subtitle = label("",11f,Color.rgb(255,115,112)).apply { setPadding(dp(3),0,dp(3),dp(2)); maxLines = 1; visibility = if(wide) View.GONE else View.VISIBLE }
         libraryPanel.addView(subtitle)
-        catalogMessage = label("",13f,muted).apply { maxLines = 4 }
+        catalogMessage = label("",if(wide) 11f else 13f,muted).apply { maxLines = if(wide) 2 else 4 }
         libraryPanel.addView(catalogMessage)
         queueList = ListView(this).apply {
-            divider = null; dividerHeight = dp(5); clipToPadding = false; setPadding(dp(2),dp(2),dp(2),dp(4))
+            divider = null; dividerHeight = dp(2); clipToPadding = false; setPadding(dp(1),dp(1),dp(1),dp(2)); isVerticalScrollBarEnabled = true
             setOnItemClickListener { _,_,index,_ ->
                 if(offlineView) playLocal(index)
                 else if(localView) controller?.let { p -> if(index < p.mediaItemCount) { p.seekToDefaultPosition(index); p.play(); showPlayer() } }
@@ -279,15 +288,15 @@ class MainActivity : Activity() {
         }
         libraryPanel.addView(queueList,LinearLayout.LayoutParams(-1,0,1f))
         main.addView(libraryPanel,when {
-            large -> LinearLayout.LayoutParams(0,-1,0.27f).apply { leftMargin = dp(6) }
+            large -> LinearLayout.LayoutParams(0,-1,0.38f).apply { leftMargin = dp(4) }
             wide -> LinearLayout.LayoutParams(0,-1,1f)
             else -> LinearLayout.LayoutParams(-1,-1)
         })
         root.addView(main,LinearLayout.LayoutParams(-1,0,1f))
-        val footer = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0xEA510A15.toInt(),0xDF140407.toInt(),0xED6C0814.toInt())).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(2),Color.rgb(237,45,52)) }; setPadding(dp(8),dp(4),dp(8),dp(4)) }
-        if(large) footer.addView(ImageView(this).apply { setFallbackArt(this); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Radio Jindungo" },LinearLayout.LayoutParams(dp(94),dp(52)).apply { rightMargin = dp(12) })
+        val footer = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0xEA510A15.toInt(),0xDF140407.toInt(),0xED6C0814.toInt())).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(2),Color.rgb(237,45,52)) }; setPadding(dp(4),0,dp(4),0) }
+        if(large && !compactDashboard) footer.addView(ImageView(this).apply { setFallbackArt(this); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Radio Jindungo" },LinearLayout.LayoutParams(dp(72),dp(44)).apply { rightMargin = dp(12) })
         miniCover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(surface,10); clipToOutline = true; setImageResource(R.mipmap.ic_launcher); setOnClickListener { showPlayer() } }
-        footer.addView(miniCover,LinearLayout.LayoutParams(dp(44),dp(44)).apply { rightMargin = dp(8) })
+        footer.addView(miniCover,LinearLayout.LayoutParams(dp(if(wide) 36 else 44),dp(if(wide) 36 else 44)).apply { rightMargin = dp(5) })
         miniTitle = label(getString(R.string.no_track),13f).apply { maxLines = 2; setTypeface(null,Typeface.BOLD); setOnClickListener { showPlayer() } }
         miniArtist = label("",12f,muted).apply { maxLines = 1; setOnClickListener { showPlayer() } }
         footer.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(miniTitle); addView(miniArtist) },LinearLayout.LayoutParams(0,-2,1f))
@@ -297,13 +306,13 @@ class MainActivity : Activity() {
         listOf(miniPrevious,miniPlay,miniNext).forEach {
             footer.addView(it,LinearLayout.LayoutParams(dp(48),dp(48)).apply { leftMargin = dp(3) })
         }
-        root.addView(footer)
-        status = label(getString(R.string.catalog_pending),12f,muted).apply { gravity = Gravity.CENTER; maxLines = 1 }
-        root.addView(status)
+        root.addView(footer,LinearLayout.LayoutParams(-1,dp(footerHeight)).apply { topMargin = dp(3) })
+        status = label(getString(R.string.catalog_pending),12f,muted).apply { gravity = Gravity.CENTER; maxLines = 1; visibility = View.GONE }
+        // Status belongs to the library or player, never a duplicate line below the footer.
         val container = root
         if(Build.VERSION.SDK_INT >= 30) container.setOnApplyWindowInsetsListener { view,insets ->
             val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
-            view.setPadding(bars.left + dp(10),bars.top + dp(6),bars.right + dp(10),bars.bottom + dp(6))
+            view.setPadding(bars.left + dp(4),bars.top + dp(3),bars.right + dp(4),bars.bottom + dp(3))
             insets
         }
         setContentView(container)
@@ -375,7 +384,7 @@ class MainActivity : Activity() {
         collectionTracks = null
         catalogRows = emptyList()
         catalogHeading.setText(intArrayOf(R.string.songs,R.string.albums,R.string.playlists)[section])
-        navButtons.forEachIndexed { i,v -> v.background = touch(if(i == section) red else surface,26) }
+        navButtons.forEachIndexed { i,v -> v.background = touch(if(i == section) red else surface,10) }
         updatePanels()
         val handle = artistLabel.text.toString()
         val provider = getSharedPreferences("radio",MODE_PRIVATE).getString("catalog_provider","").orEmpty()
@@ -425,9 +434,9 @@ class MainActivity : Activity() {
         if(index !in tracks.indices) return
         if(tracks[index].audio == null) {
             if((controller?.mediaItemCount ?: 0) == 0) { selectedMetadata = tracks[index]; showPlayer(); refresh() }
-            Toast.makeText(this,R.string.stream_pending,Toast.LENGTH_LONG).show(); return
+            else Toast.makeText(this,R.string.stream_pending,Toast.LENGTH_SHORT).show()
+            return
         }
-        if(controller == null) { Toast.makeText(this,R.string.engine_unavailable,Toast.LENGTH_SHORT).show(); return }
         val playable = tracks.filter { it.audio != null }
         pendingIndex = playable.indexOfFirst { it.id == tracks[index].id }.coerceAtLeast(0)
         pendingItems = playable.map { track ->
@@ -443,6 +452,7 @@ class MainActivity : Activity() {
 
     private data class LibraryRow(val id: String,val title: String,val artist: String,val cover: String?,val marker: String = "›")
     private inner class LibraryAdapter(private val rows: List<LibraryRow>) : BaseAdapter() {
+        fun sameIds(other: List<LibraryRow>) = rows.size == other.size && rows.indices.all { rows[it].id == other[it].id }
         override fun getCount() = rows.size
         override fun getItem(position: Int) = rows[position]
         override fun getItemId(position: Int) = position.toLong()
@@ -450,18 +460,18 @@ class MainActivity : Activity() {
             val row = (convertView as? LinearLayout) ?: LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8),dp(6),dp(8),dp(6))
-                background = rounded(Color.rgb(32,27,34),16)
-                minimumHeight = dp(76)
-                addView(ImageView(this@MainActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(surface,10); clipToOutline = true; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },LinearLayout.LayoutParams(dp(60),dp(60)))
-                val words = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10),0,0,0) }
-                words.addView(TextView(this@MainActivity).apply { textSize = 15f; setTextColor(Color.WHITE); maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setTypeface(null,Typeface.BOLD) })
-                words.addView(TextView(this@MainActivity).apply { textSize = 12f; setTextColor(muted); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                setPadding(dp(4),dp(3),dp(4),dp(3))
+                background = rounded(Color.rgb(32,27,34),12)
+                minimumHeight = dp(if(largeScreen) 52 else 72)
+                addView(ImageView(this@MainActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(surface,10); clipToOutline = true; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO },LinearLayout.LayoutParams(dp(if(largeScreen) 42 else 60),dp(if(largeScreen) 42 else 60)))
+                val words = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(5),0,0,0) }
+                words.addView(TextView(this@MainActivity).apply { textSize = if(largeScreen) 12f else 15f; setTextColor(Color.WHITE); maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setTypeface(null,Typeface.BOLD) })
+                words.addView(TextView(this@MainActivity).apply { textSize = if(largeScreen) 10f else 12f; setTextColor(muted); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
                 addView(words,LinearLayout.LayoutParams(0,-2,1f))
-                addView(TextView(this@MainActivity).apply { textSize = 21f; setTextColor(Color.rgb(255,106,108)); gravity = Gravity.CENTER },LinearLayout.LayoutParams(dp(30),dp(48)))
+                addView(TextView(this@MainActivity).apply { textSize = 21f; setTextColor(Color.rgb(255,106,108)); gravity = Gravity.CENTER },LinearLayout.LayoutParams(dp(if(largeScreen) 14 else 26),dp(48)))
             }
             val item = rows[position]
-            val active = controller?.currentMediaItem?.mediaId?.let { it == item.id || it == "catalog:" + item.id } == true
+            val active = controller?.currentMediaItem?.mediaId?.let { it == item.id || it == "catalog:" + item.id } == true || ((controller?.mediaItemCount ?: 0) == 0 && selectedMetadata?.id == item.id)
             row.background = if(active) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0xF5A00C1C.toInt(),0xE43C050C.toInt())).apply { cornerRadius = dp(12).toFloat(); setStroke(dp(2),Color.rgb(255,57,51)) } else rounded(Color.argb(220,23,17,21),12)
             val image = row.getChildAt(0) as ImageView
             val words = row.getChildAt(1) as LinearLayout
@@ -481,7 +491,7 @@ class MainActivity : Activity() {
         localView = false
         browsing = true
         localPick.visibility = View.VISIBLE
-        navButtons.forEachIndexed { i,v -> v.background = touch(if(i == 3) red else surface,26) }
+        navButtons.forEachIndexed { i,v -> v.background = touch(if(i == 3) red else surface,10) }
         catalogHeading.setText(R.string.local_player)
         subtitle.setText(R.string.offline_library)
         updatePanels()
@@ -507,7 +517,7 @@ class MainActivity : Activity() {
     }
 
     private fun playLocal(index: Int) {
-        if(index !in localItems.indices || controller == null) return
+        if(index !in localItems.indices) return
         pendingIndex = index
         pendingItems = localItems
         showPlayer()
@@ -642,6 +652,7 @@ class MainActivity : Activity() {
         getSharedPreferences("radio",MODE_PRIVATE).edit()
             .putInt("local_source_mode",requestCode)
             .putString("local_source_uris",org.json.JSONArray(selected.map { it.toString() }).toString()).apply()
+        localLoaded = true
         openLocalLibrary()
         if(!scanning) scanLocal(requestCode,selected)
     }
@@ -731,7 +742,8 @@ class MainActivity : Activity() {
         miniNext.isEnabled = next.isEnabled
         miniPlay.setImageResource(if(p?.playWhenReady == true) R.drawable.ic_pause else R.drawable.ic_play)
         miniPlay.contentDescription = play.contentDescription
-        catalogMessage.text = if(offlineView) (if(scanning) getString(R.string.scanning) else scanMessage.orEmpty()) else if(localView) "" else catalogState
+        listOf(play,previous,next,miniPlay,miniPrevious,miniNext).forEach { it.alpha = if(it.isEnabled) 1f else 0.40f }
+        catalogMessage.text = if(offlineView) (if(scanning) getString(R.string.scanning) else scanMessage.orEmpty()) else if(localView) "" else if(largeScreen && metadataOnly && catalogRows.isNotEmpty()) getString(R.string.stream_pending) else catalogState
         catalogMessage.visibility = if(catalogMessage.text.isEmpty()) View.GONE else View.VISIBLE
         queueList?.let { list ->
             val rows = if(offlineView) localItems.map { m -> LibraryRow(m.mediaId,m.mediaMetadata.title?.toString().orEmpty(),m.mediaMetadata.artist?.toString() ?: getString(R.string.local_audio),m.mediaMetadata.artworkUri?.toString(),"▶") }
@@ -741,10 +753,14 @@ class MainActivity : Activity() {
                     m.mediaMetadata.artist?.toString() ?: getString(R.string.local_audio),m.mediaMetadata.artworkUri?.toString())
             } else collectionTracks?.map { LibraryRow(it.id,it.title,it.artist,it.cover,if(it.audio == null) "·" else "▶") }
                 ?: catalogRows.map { LibraryRow(it.id,it.title,it.artist,it.cover,if(selectedSection != 0) "›" else if(it.tracks.firstOrNull()?.audio == null) "·" else "▶") }
-            val signature = rows.toString() + "/" + localView + "/" + offlineView + "/" + p?.currentMediaItem?.mediaId
+            val signature = rows.toString() + "/" + localView + "/" + offlineView + "/" + p?.currentMediaItem?.mediaId + "/" + preview?.id
             if(signature != queueSignature) {
+                val sameLibrary = (list.adapter as? LibraryAdapter)?.let { it.sameIds(rows) } == true
+                val first = list.firstVisiblePosition
+                val top = list.getChildAt(0)?.top ?: 0
                 queueSignature = signature
                 list.adapter = LibraryAdapter(rows)
+                if(sameLibrary && first < rows.size) list.setSelectionFromTop(first,top)
             }
         }
         val bytes = p?.mediaMetadata?.artworkData

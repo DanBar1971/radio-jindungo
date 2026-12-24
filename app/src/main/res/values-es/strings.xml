@@ -60,4 +60,7 @@
     <string name="embed_focus">Mostrar reproductor Suno</string>
     <string name="embed_manual_play">Pulsa Play en el reproductor Suno si es necesario</string>
     <string name="embed_playing">Reproduciendo</string>
+    <string name="embed_starting">Iniciando reproducción…</string>
+    <string name="embed_diagnostics">Diagnóstico del reproductor</string>
+    <string name="embed_copy">Copiar</string>
 </resources>

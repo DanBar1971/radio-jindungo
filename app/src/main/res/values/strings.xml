@@ -60,4 +60,7 @@
     <string name="embed_focus">Mostrar leitor Suno</string>
     <string name="embed_manual_play">Play no leitor Suno, se necessário</string>
     <string name="embed_playing">Em reprodução</string>
+    <string name="embed_starting">A iniciar reprodução…</string>
+    <string name="embed_diagnostics">Diagnóstico do leitor</string>
+    <string name="embed_copy">Copiar</string>
 </resources>

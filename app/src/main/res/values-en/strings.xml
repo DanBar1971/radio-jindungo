@@ -60,4 +60,7 @@
     <string name="embed_focus">Show Suno player</string>
     <string name="embed_manual_play">Press Play in the Suno player if needed</string>
     <string name="embed_playing">Playing</string>
+    <string name="embed_starting">Starting playback…</string>
+    <string name="embed_diagnostics">Player diagnostics</string>
+    <string name="embed_copy">Copy</string>
 </resources>

@@ -60,4 +60,7 @@
     <string name="embed_focus">Afficher le lecteur Suno</string>
     <string name="embed_manual_play">Appuie sur Play dans le lecteur Suno si nécessaire</string>
     <string name="embed_playing">En lecture</string>
+    <string name="embed_starting">Démarrage de la lecture…</string>
+    <string name="embed_diagnostics">Diagnostic du lecteur</string>
+    <string name="embed_copy">Copier</string>
 </resources>

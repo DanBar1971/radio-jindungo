@@ -49,4 +49,6 @@
     <string name="metadata_only">Catalogue public synchronisé manuellement ; streaming en attente.</string>
     <string name="stream_pending">Streaming Suno non autorisé.</string>
     <string name="albums_unavailable">Albums officiels indisponibles pour le moment.</string>
+    <string name="local_player">Lecteur local</string>
+    <string name="public_artist">Artiste public :</string>
 </resources>

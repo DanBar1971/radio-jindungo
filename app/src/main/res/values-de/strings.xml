@@ -49,4 +49,6 @@
     <string name="metadata_only">Manuell synchronisierter öffentlicher Katalog; Streaming ausstehend.</string>
     <string name="stream_pending">Suno-Streaming noch nicht autorisiert.</string>
     <string name="albums_unavailable">Offizielle Alben noch nicht verfügbar.</string>
+    <string name="local_player">Lokaler Player</string>
+    <string name="public_artist">Öffentlicher Künstler:</string>
 </resources>

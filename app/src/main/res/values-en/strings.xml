@@ -49,4 +49,6 @@
     <string name="metadata_only">Manually synchronized public catalog; Suno streaming pending.</string>
     <string name="stream_pending">Suno streaming not authorized yet.</string>
     <string name="albums_unavailable">Official albums are not available in this integration yet.</string>
+    <string name="local_player">Local Player</string>
+    <string name="public_artist">Public artist:</string>
 </resources>

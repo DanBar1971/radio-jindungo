@@ -54,5 +54,8 @@
     <string name="embed_play">Escuchar en el reproductor Suno</string>
     <string name="embed_help">Reproductor Suno experimental. Pulsa Play abajo. Si Suno bloquea la reproducción o requiere sesión, el acceso no está disponible. Cierra para detener.</string>
     <string name="embed_unavailable">No se pudo cargar el reproductor Suno.</string>
-    <string name="embed_catalog_notice">Selecciona una canción y pulsa Play para probar el reproductor Suno.</string>
+    <string name="embed_catalog_notice">Selecciona una canción para abrir el reproductor.</string>
+    <string name="embed_inline_notice">Reproductor Suno · Pulsa Play</string>
+    <string name="embed_stop">Parar</string>
+    <string name="embed_focus">Mostrar reproductor Suno</string>
 </resources>

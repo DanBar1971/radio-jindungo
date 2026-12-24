@@ -54,5 +54,8 @@
     <string name="embed_play">Im Suno-Player hören</string>
     <string name="embed_help">Experimenteller Suno-Player. Tippe unten auf Play. Falls Suno die Wiedergabe blockiert oder eine Anmeldung verlangt, ist der Zugriff nicht verfügbar. Schließen zum Stoppen.</string>
     <string name="embed_unavailable">Suno-Player konnte nicht geladen werden.</string>
-    <string name="embed_catalog_notice">Wähle einen Titel und drücke Play, um den Suno-Player zu testen.</string>
+    <string name="embed_catalog_notice">Wähle einen Titel, um den Player zu öffnen.</string>
+    <string name="embed_inline_notice">Suno-Player · Play</string>
+    <string name="embed_stop">Stopp</string>
+    <string name="embed_focus">Suno-Player anzeigen</string>
 </resources>

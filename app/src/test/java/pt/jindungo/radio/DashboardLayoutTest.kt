@@ -12,6 +12,10 @@ class DashboardLayoutTest {
             assertTrue(w-m.navWidth > 400)
         }
     }
+    @Test fun narrowerSidebar() {
+        assertEquals(116,DashboardLayout.metrics(800,360,true).navWidth)
+        assertTrue(DashboardLayout.metrics(640,320,true).navWidth >= 90)
+    }
     @Test fun portraitKeepsFullWidthLibrary() {
         assertFalse(DashboardLayout.metrics(360,800,false).threeColumns)
     }

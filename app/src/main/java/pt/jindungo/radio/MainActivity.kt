@@ -212,7 +212,7 @@ class MainActivity : Activity() {
             if(large) nav.addView(item,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { bottomMargin = dp(3) })
             else add(nav,item,1f,48)
         }
-        if(large) main.addView(ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(nav,ScrollView.LayoutParams(-1,-2)) },LinearLayout.LayoutParams(dp(metrics.navWidth),-1).apply { rightMargin = dp(4) })
+        if(large) main.addView(ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(nav,FrameLayout.LayoutParams(-1,-2)) },LinearLayout.LayoutParams(dp(metrics.navWidth),-1).apply { rightMargin = dp(4) })
         else root.addView(nav)
         val player = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; panel(this) }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }

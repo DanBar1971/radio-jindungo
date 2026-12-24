@@ -44,6 +44,8 @@ jobs:
           (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses > /dev/null)
           "$manager" --sdk_root="$sdk" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Test embed UI adapter with local fixtures
+        run: node tests/embed-control.mjs
       - name: Build, lint and test (retry transient HTTP 429 only)
         shell: bash
         run: |

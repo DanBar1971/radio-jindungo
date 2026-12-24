@@ -112,31 +112,4 @@ object PublicCatalog {
     }
 
     data class MetadataFeed(val entries: List<Entry>, val exportedAt: String)
-    // Independently refreshed public metadata export, NOT a streaming source.
-    fun loadArtistMetadata(handle: String, section: Int): MetadataFeed {
-        require(handle.equals("@dj_jindungo",true) && section in listOf(0,2))
-        val name = if(section == 0) "jindungo-songs.json" else "jindungo-playlists.json"
-        val conn = URI("https://raw.githubusercontent.com/DanBar1971/radio-jindungo/public-catalog/catalog/" + name).toURL().openConnection() as HttpsURLConnection
-        val json = try {
-            conn.connectTimeout = 8000; conn.readTimeout = 12000; conn.instanceFollowRedirects = false
-            conn.setRequestProperty("Cache-Control","no-cache")
-            check(conn.responseCode == 200)
-            conn.inputStream.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while(true) {
-                    val n = input.read(buf)
-                    if(n < 0) break
-                    check(out.size() + n <= MAX_BYTES)
-                    out.write(buf,0,n)
-                }
-                out.toString("UTF-8")
-            }
-        } finally { conn.disconnect() }
-        val root = JSONObject(json)
-        require(root.getString("source") == "official-suno-mcp-public-metadata-export")
-        val page = parsePage(json,section,true)
-        check(page.next == null && page.entries.size <= MAX_ENTRIES)
-        return MetadataFeed(page.entries.filter { it.artist.equals(handle,true) && it.tracks.all { t -> t.artist.equals(handle,true) } },root.getString("exported_at"))
-    }
 }

@@ -63,4 +63,6 @@
     <string name="embed_starting">A iniciar reprodução…</string>
     <string name="embed_diagnostics">Diagnóstico do leitor</string>
     <string name="embed_copy">Copiar</string>
+    <string name="live_profile_count">Perfil Suno experimental · %1$d</string>
+    <string name="live_profile_failed">Não foi possível consultar o perfil Suno. A interface não oficial pode estar indisponível.</string>
 </resources>

@@ -51,4 +51,8 @@
     <string name="albums_unavailable">Albums officiels indisponibles pour le moment.</string>
     <string name="local_player">Lecteur local</string>
     <string name="public_artist">Artiste public :</string>
+    <string name="embed_play">Écouter dans le lecteur Suno</string>
+    <string name="embed_help">Lecteur Suno expérimental. Appuie sur Play ci-dessous. Si Suno bloque la lecture ou exige une connexion, accès indisponible. Ferme pour arrêter.</string>
+    <string name="embed_unavailable">Impossible de charger le lecteur Suno.</string>
+    <string name="embed_catalog_notice">Sélectionne un titre puis Play pour tester le lecteur Suno.</string>
 </resources>

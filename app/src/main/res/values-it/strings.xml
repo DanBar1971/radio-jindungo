@@ -51,4 +51,8 @@
     <string name="albums_unavailable">Album ufficiali non ancora disponibili.</string>
     <string name="local_player">Lettore locale</string>
     <string name="public_artist">Artista pubblico:</string>
+    <string name="embed_play">Ascolta nel lettore Suno</string>
+    <string name="embed_help">Lettore Suno sperimentale. Premi Play qui sotto. Se Suno blocca la riproduzione o richiede accesso, la riproduzione non è disponibile. Chiudi per fermare.</string>
+    <string name="embed_unavailable">Impossibile caricare il lettore Suno.</string>
+    <string name="embed_catalog_notice">Seleziona un brano e premi Play per provare il lettore Suno.</string>
 </resources>

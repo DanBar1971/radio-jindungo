@@ -69,6 +69,7 @@ class MainActivity : Activity() {
     private lateinit var subtitle: TextView
     private var metadataOnly = false
     private var selectedMetadata: PublicCatalog.Track? = null
+    private var embedDialog: AlertDialog? = null
     private var localLoaded = false
     private var selectedSection = 0
     private var catalogRows: List<PublicCatalog.Entry> = emptyList()
@@ -338,12 +339,72 @@ class MainActivity : Activity() {
     }
 
     private fun togglePlayback() {
+        val preview = selectedMetadata.takeIf { (controller?.mediaItemCount ?: 0) == 0 }
+        if(preview != null && SunoEmbed.url(preview.id) != null) { showSunoEmbed(preview); return }
         controller?.let { p ->
             if(p.playWhenReady) p.pause() else if(p.mediaItemCount > 0) {
                 if(p.playbackState == Player.STATE_ENDED) p.seekToDefaultPosition(p.currentMediaItemIndex)
                 p.play()
             }
         }
+    }
+
+    // The visible player is served by Suno itself; no extraction, proxy, injected
+    // JavaScript, credentials, autoplay override or simulated media session.
+    private fun showSunoEmbed(track: PublicCatalog.Track) {
+        val url = SunoEmbed.url(track.id) ?: return
+        embedDialog?.dismiss()
+        controller?.pause()
+        val message = TextView(this).apply {
+            text = getString(R.string.embed_help)
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setPadding(dp(12),dp(8),dp(12),dp(8))
+        }
+        val web = android.webkit.WebView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,false)
+            webViewClient = object : android.webkit.WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: android.webkit.WebView,request: android.webkit.WebResourceRequest): Boolean {
+                    if(!request.isForMainFrame) return false
+                    return !SunoEmbed.isExactPlayer(request.url.toString(),track.id)
+                }
+                @Suppress("DEPRECATION")
+                override fun shouldOverrideUrlLoading(view: android.webkit.WebView,url: String): Boolean =
+                    !SunoEmbed.isExactPlayer(url,track.id)
+                override fun onReceivedError(view: android.webkit.WebView,request: android.webkit.WebResourceRequest,error: android.webkit.WebResourceError) {
+                    if(request.isForMainFrame) message.setText(R.string.embed_unavailable)
+                }
+                override fun onReceivedHttpError(view: android.webkit.WebView,request: android.webkit.WebResourceRequest,errorResponse: android.webkit.WebResourceResponse) {
+                    if(request.isForMainFrame) message.setText(R.string.embed_unavailable)
+                }
+            }
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(message,LinearLayout.LayoutParams(-1,-2))
+            addView(web,LinearLayout.LayoutParams(-1,dp((resources.configuration.screenHeightDp-180).coerceIn(120,320))))
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(track.title).setView(panel)
+            .setNegativeButton(android.R.string.cancel,null).create()
+        dialog.setOnDismissListener {
+            web.stopLoading()
+            web.onPause()
+            (web.parent as? ViewGroup)?.removeView(web)
+            web.destroy()
+            if(embedDialog === dialog) embedDialog = null
+        }
+        embedDialog = dialog
+        dialog.show()
+        web.loadUrl(url)
     }
 
     private fun showSettings() {
@@ -451,6 +512,7 @@ class MainActivity : Activity() {
         if(index !in tracks.indices) return
         if(tracks[index].audio == null) {
             if((controller?.mediaItemCount ?: 0) == 0) { selectedMetadata = tracks[index]; showPlayer(); refresh() }
+            else if(SunoEmbed.url(tracks[index].id) != null) showSunoEmbed(tracks[index])
             else Toast.makeText(this,R.string.stream_pending,Toast.LENGTH_SHORT).show()
             return
         }
@@ -649,6 +711,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        embedDialog?.dismiss()
         timer.removeCallbacks(tick)
         ++connectionGeneration
         controller?.removeListener(listener)
@@ -659,6 +722,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        embedDialog?.dismiss()
         scanGeneration++
         catalogGeneration++
         catalogTask?.cancel(true)
@@ -757,27 +821,28 @@ class MainActivity : Activity() {
             scanMessage != null -> scanMessage
             else -> if(remote) getString(R.string.catalog_native) else if(count > 0) getString(R.string.local_audio) else catalogState
         }
-        play.isEnabled = count > 0
+        val canEmbed = preview?.let { SunoEmbed.url(it.id) != null } == true
+        play.isEnabled = count > 0 || canEmbed
         previous.isEnabled = p?.hasPreviousMediaItem() == true
         next.isEnabled = p?.hasNextMediaItem() == true
         shuffle.isEnabled = count > 1
         queue.isEnabled = count > 0
         play.setImageResource(if(p?.playWhenReady == true) R.drawable.ic_pause else R.drawable.ic_play)
-        play.contentDescription = getString(if(p?.playWhenReady == true) R.string.pause else R.string.play)
+        play.contentDescription = getString(if(canEmbed) R.string.embed_play else if(p?.playWhenReady == true) R.string.pause else R.string.play)
         shuffle.contentDescription = getString(if(p?.shuffleModeEnabled == true) R.string.shuffle_on else R.string.shuffle_off)
         shuffle.background = touch(if(p?.shuffleModeEnabled == true) red else surface,10)
         shuffle.alpha = if(shuffle.isEnabled) 1f else 0.40f
         queue.text = getString(R.string.queue_count,count)
         miniTitle.text = if(count > 0) now.text else preview?.title ?: getString(R.string.no_track)
         miniArtist.text = if(count > 0) p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_player)
-            else if(preview != null) preview.artist + " · " + getString(R.string.stream_pending) else ""
+            else if(preview != null) preview.artist + " · " + getString(if(canEmbed) R.string.embed_play else R.string.stream_pending) else ""
         miniPlay.isEnabled = play.isEnabled
         miniPrevious.isEnabled = previous.isEnabled
         miniNext.isEnabled = next.isEnabled
         miniPlay.setImageResource(if(p?.playWhenReady == true) R.drawable.ic_pause else R.drawable.ic_play)
         miniPlay.contentDescription = play.contentDescription
         listOf(play,previous,next,miniPlay,miniPrevious,miniNext).forEach { it.alpha = if(it.isEnabled) 1f else 0.40f }
-        catalogMessage.text = if(offlineView) (if(scanning) getString(R.string.scanning) else scanMessage.orEmpty()) else if(localView) "" else if(largeScreen && metadataOnly && catalogRows.isNotEmpty()) getString(R.string.stream_pending) else catalogState
+        catalogMessage.text = if(offlineView) (if(scanning) getString(R.string.scanning) else scanMessage.orEmpty()) else if(localView) "" else if(metadataOnly && catalogRows.isNotEmpty()) getString(R.string.embed_catalog_notice) else catalogState
         catalogMessage.visibility = if(catalogMessage.text.isEmpty()) View.GONE else View.VISIBLE
         queueList?.let { list ->
             val rows = if(offlineView) localItems.map { m -> LibraryRow(m.mediaId,m.mediaMetadata.title?.toString().orEmpty(),m.mediaMetadata.artist?.toString() ?: getString(R.string.local_audio),m.mediaMetadata.artworkUri?.toString(),"▶") }

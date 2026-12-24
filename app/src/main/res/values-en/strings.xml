@@ -51,4 +51,8 @@
     <string name="albums_unavailable">Official albums are not available in this integration yet.</string>
     <string name="local_player">Local Player</string>
     <string name="public_artist">Public artist:</string>
+    <string name="embed_play">Listen in Suno player</string>
+    <string name="embed_help">Experimental Suno player. Tap Play below. If Suno blocks playback or requires sign-in, access is unavailable. Close to stop.</string>
+    <string name="embed_unavailable">Unable to load the Suno player.</string>
+    <string name="embed_catalog_notice">Select a song and press Play to test the Suno player.</string>
 </resources>

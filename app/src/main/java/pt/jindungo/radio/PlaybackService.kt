@@ -20,6 +20,8 @@ class PlaybackService : MediaSessionService() {
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             setHandleAudioBecomingNoisy(true)
+            setWakeMode(C.WAKE_MODE_LOCAL)
+            repeatMode = Player.REPEAT_MODE_OFF
         }
         val activity = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java),

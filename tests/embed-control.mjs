@@ -15,9 +15,9 @@ function button({label='',size=48,radius='999px',svg=true,hidden=false,link=fals
     querySelectorAll:q=>q==='svg'&&svg?[{}]:[],querySelector:()=>null,
     style:{borderTopLeftRadius:radius,visibility:'visible',display:'block',opacity:'1'},click(){this.clicks++}};
 }
-function audio(readyState=0,paused=true) {return {isConnected:true,readyState,paused,ended:false,currentTime:0,plays:0,addEventListener(){},play(){this.plays++;return Promise.resolve()},pause(){this.paused=true}}}
+function audio(readyState=0,paused=true) {return {isConnected:true,readyState,paused,ended:false,currentTime:0,duration:180,loop:false,seeking:false,plays:0,events:{},addEventListener(n,f){(this.events[n]??=[]).push(f)},fire(n){for(const f of this.events[n]??[])f()},play(){this.plays++;return Promise.resolve()},pause(){this.paused=true}}}
 function run(name,buttons,audios) {
-  return vm.runInNewContext(script(name),{window:{},document:{querySelectorAll:s=>s==='audio'?audios:buttons},getComputedStyle:b=>b.style,innerWidth:600,innerHeight:300});
+  return vm.runInNewContext(script(name),{window:{},document:{querySelectorAll:s=>s==='audio'?audios:buttons,addEventListener(){}},getComputedStyle:b=>b.style,innerWidth:600,innerHeight:300});
 }
 const a=audio(),b=button(),share=button({size:20});
 assert.equal(run('PLAY',[b,share],[a]),'icon-requested');assert.equal(b.clicks,1);assert.equal(share.clicks,0);
@@ -30,3 +30,27 @@ assert.equal(run('PLAY',[button()],[a,audio()]),'waiting');
 const labelled=button({label:'Play'});assert.equal(run('PLAY',[labelled],[a]),'button-requested');assert.equal(labelled.clicks,1);
 assert.equal(run('PLAY',[button({hidden:true})],[a]),'waiting');
 console.log('Embed visible-control fixture tests passed');
+
+function session(a) {
+  const handlers={};
+  const context=vm.createContext({window:{},document:{querySelectorAll:s=>s==='audio'?[a]:[],addEventListener(n,f){handlers[n]=f}},getComputedStyle:b=>b.style,innerWidth:600,innerHeight:300});
+  return {state:()=>vm.runInContext(script('STATE'),context),touch:()=>handlers.pointerdown()};
+}
+const repeated=audio(4,false),s=session(repeated);
+repeated.currentTime=20;assert.match(s.state(),/^playing/);
+repeated.currentTime=179.5;repeated.fire('timeupdate');repeated.fire('ended');
+repeated.currentTime=0;repeated.fire('play');
+assert.match(s.state(),/^ended/,'ended must survive immediate replay');
+const looping=audio(4,false),l=session(looping);
+looping.loop=true;looping.currentTime=170;l.state();
+looping.currentTime=179.5;looping.fire('timeupdate');
+looping.currentTime=0.1;looping.seeking=true;looping.fire('seeking');
+assert.match(l.state(),/^ended/,'natural loop wrap must be visible');
+const seek=audio(4,false),u=session(seek);
+seek.loop=true;seek.currentTime=179.5;u.state();u.touch();
+seek.currentTime=0.2;seek.seeking=true;seek.fire('seeking');
+assert.doesNotMatch(u.state(),/^ended/,'manual seek must not advance');
+const pause=audio(4,false),p=session(pause);
+pause.currentTime=40;p.state();pause.paused=true;
+assert.match(p.state(),/^paused/,'pause is not completion');
+console.log('Sticky end and loop regression fixtures passed');

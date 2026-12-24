@@ -19,3 +19,6 @@ Neon design target: use a resolution-independent background with dark red ambien
 
 ## 0.3.1 — real device layout correction
 Feedback from 0.3.0: the phone landscape configuration incorrectly switched to the top-navigation layout; player content was clipped and the list disappeared. The new policy keeps left navigation, central player and right scrollable library together for landscape, with compact header/footer, leading navigation icons, no duplicate footer warning, adaptive artwork and compact list rows. Metadata selection highlights the track without pretending to stream. Portrait retains full-width browsing and player. Unit tests cover layout policy, not actual Android measurements. Device acceptance remains required; no new Suno audio access.
+
+## 0.3.2 — selection and identity polish
+Show the real verified public Jindungo profile avatar separately from the selected track artwork in the mini-player. Unknown artist profiles use a neutral placeholder; no fabricated avatars. A metadata-only selection shows its title, artist and artwork in both player surfaces, with transport disabled and explicit pending-stream status. Keep the native playback queue separate. Shuffle uses an accessible icon with enabled/disabled styling. No Suno authorization or audio distribution changes.

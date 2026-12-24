@@ -44,7 +44,7 @@ class MainActivity : Activity() {
     private lateinit var play: ImageButton
     private lateinit var previous: ImageButton
     private lateinit var next: ImageButton
-    private lateinit var shuffle: Button
+    private lateinit var shuffle: ImageButton
     private lateinit var artistLabel: TextView
     private lateinit var cover: ImageView
     private lateinit var queue: Button
@@ -64,6 +64,8 @@ class MainActivity : Activity() {
     private var localItems: List<MediaItem> = emptyList()
     private lateinit var localPick: Button
     private lateinit var miniCover: ImageView
+    private lateinit var artistAvatar: ImageView
+    private var loadedAvatarHandle: String? = null
     private lateinit var subtitle: TextView
     private var metadataOnly = false
     private var selectedMetadata: PublicCatalog.Track? = null
@@ -223,7 +225,7 @@ class MainActivity : Activity() {
         setFallbackArt(cover)
         val size = (screenW - 100).coerceIn(130,300)
         // The cover is bounded by the measured column, not by raw screen pixels.
-        if(wide) { cover.adjustViewBounds = true; left.addView(cover,LinearLayout.LayoutParams(-1,-1)) }
+        if(wide) { cover.adjustViewBounds = true; cover.background = null; cover.clipToOutline = false; left.addView(cover,LinearLayout.LayoutParams(-1,-1)) }
         else left.addView(cover,LinearLayout.LayoutParams(dp(size),dp(size)))
         player.addView(left,if(wide) LinearLayout.LayoutParams(0,-1,0.37f) else LinearLayout.LayoutParams(-1,-2))
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6),dp(2),dp(6),dp(2)) }
@@ -256,13 +258,15 @@ class MainActivity : Activity() {
         if(wide) { previous.background = touch(Color.TRANSPARENT,8); next.background = touch(Color.TRANSPARENT,8) }
         right.addView(controls)
         val options = LinearLayout(this)
-        shuffle = button(getString(R.string.shuffle_off)) { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+        shuffle = transport(R.drawable.ic_shuffle,R.string.shuffle_off) { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
         queue = button(getString(R.string.queue_count,0)) { showQueue() }
         if(wide) {
-            shuffle.textSize = 11f; queue.textSize = 11f
+            queue.textSize = 11f
             shuffle.background = touch(surface,10); queue.background = touch(surface,10)
         }
-        add(options,shuffle,1f,48); add(options,queue,1f,48); right.addView(options)
+        options.gravity = Gravity.CENTER
+        options.addView(shuffle,LinearLayout.LayoutParams(dp(48),dp(48)).apply { rightMargin = dp(4) })
+        add(options,queue,1f,48); right.addView(options)
         player.addView(right,if(wide) LinearLayout.LayoutParams(0,-2,0.63f) else LinearLayout.LayoutParams(-1,-2))
         playerView = if(wide) player else ScrollView(this).apply { addView(player); isFillViewport = true; isVerticalScrollBarEnabled = false }
         main.addView(playerView,if(wide) LinearLayout.LayoutParams(0,-1,0.62f) else LinearLayout.LayoutParams(-1,-1))
@@ -294,8 +298,14 @@ class MainActivity : Activity() {
         })
         root.addView(main,LinearLayout.LayoutParams(-1,0,1f))
         val footer = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0xEA510A15.toInt(),0xDF140407.toInt(),0xED6C0814.toInt())).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(2),Color.rgb(237,45,52)) }; setPadding(dp(4),0,dp(4),0) }
-        if(large && !compactDashboard) footer.addView(ImageView(this).apply { setFallbackArt(this); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Radio Jindungo" },LinearLayout.LayoutParams(dp(72),dp(44)).apply { rightMargin = dp(12) })
-        miniCover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(surface,10); clipToOutline = true; setImageResource(R.mipmap.ic_launcher); setOnClickListener { showPlayer() } }
+        artistAvatar = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(surface,10); clipToOutline = true
+            setImageResource(R.drawable.ic_artist_avatar)
+            setOnClickListener { chooseArtist() }
+        }
+        footer.addView(artistAvatar,LinearLayout.LayoutParams(dp(if(wide) 36 else 40),dp(if(wide) 36 else 40)).apply { rightMargin = dp(5) })
+        refreshArtistAvatar()
+        miniCover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(surface,10); clipToOutline = true; setImageResource(R.drawable.ic_empty_cover); setOnClickListener { showPlayer() } }
         footer.addView(miniCover,LinearLayout.LayoutParams(dp(if(wide) 36 else 44),dp(if(wide) 36 else 44)).apply { rightMargin = dp(5) })
         miniTitle = label(getString(R.string.no_track),13f).apply { maxLines = 2; setTypeface(null,Typeface.BOLD); setOnClickListener { showPlayer() } }
         miniArtist = label("",12f,muted).apply { maxLines = 1; setOnClickListener { showPlayer() } }
@@ -578,6 +588,18 @@ class MainActivity : Activity() {
             }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
+    private fun refreshArtistAvatar() {
+        val handle = artistLabel.text.toString()
+        if(handle == loadedAvatarHandle) return
+        loadedAvatarHandle = handle
+        artistAvatar.contentDescription = handle
+        Glide.with(this).clear(artistAvatar)
+        artistAvatar.setImageResource(R.drawable.ic_artist_avatar)
+        ArtistProfile.avatarUrl(handle)?.let { url ->
+            Glide.with(this).load(url).circleCrop().placeholder(R.drawable.ic_artist_avatar).error(R.drawable.ic_artist_avatar).into(artistAvatar)
+        }
+    }
+
     private fun chooseArtist() {
         val prefs = getSharedPreferences("radio", MODE_PRIVATE)
         val input = EditText(this).apply { setSingleLine(true); setText(artistLabel.text); hint = "@artist" }
@@ -589,8 +611,10 @@ class MainActivity : Activity() {
                 if (handle == null) input.error = getString(R.string.invalid_artist)
                 else {
                     prefs.edit().putString("artist", handle).apply()
+                    if(!artistLabel.text.toString().equals(handle,true)) selectedMetadata = null
                     artistLabel.text = handle
                     profileButton.text = handle
+                    refreshArtistAvatar()
                     dialog.dismiss()
                     showCatalogSection(selectedSection)
                 }
@@ -717,10 +741,10 @@ class MainActivity : Activity() {
         val count = p?.mediaItemCount ?: 0
         val remote = p?.currentMediaItem?.mediaId?.startsWith("catalog:") == true
         val preview = selectedMetadata.takeIf { count == 0 }
-        now.text = p?.mediaMetadata?.title?.toString()?.let { if(remote) it else LocalLibrary.cleanTitle(it) } ?: preview?.title ?: getString(R.string.no_track)
+        now.text = if(count > 0) p?.mediaMetadata?.title?.toString()?.let { if(remote) it else LocalLibrary.cleanTitle(it) } ?: getString(R.string.no_track) else preview?.title ?: getString(R.string.no_track)
         detail.text = if(count > 0) p?.playerError?.let { getString(R.string.playback_error,it.errorCodeName) }
             ?: p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_audio)
-            else if(preview != null) getString(R.string.stream_pending) else getString(R.string.catalog_pending)
+            else if(preview != null) preview.artist else getString(R.string.catalog_pending)
         status.text = when {
             scanning -> getString(R.string.scanning)
             scanMessage != null -> scanMessage
@@ -733,10 +757,13 @@ class MainActivity : Activity() {
         queue.isEnabled = count > 0
         play.setImageResource(if(p?.playWhenReady == true) R.drawable.ic_pause else R.drawable.ic_play)
         play.contentDescription = getString(if(p?.playWhenReady == true) R.string.pause else R.string.play)
-        shuffle.text = getString(if(p?.shuffleModeEnabled == true) R.string.shuffle_on else R.string.shuffle_off)
+        shuffle.contentDescription = getString(if(p?.shuffleModeEnabled == true) R.string.shuffle_on else R.string.shuffle_off)
+        shuffle.background = touch(if(p?.shuffleModeEnabled == true) red else surface,10)
+        shuffle.alpha = if(shuffle.isEnabled) 1f else 0.40f
         queue.text = getString(R.string.queue_count,count)
-        miniTitle.text = if(count > 0) now.text else getString(R.string.no_track)
-        miniArtist.text = if(count > 0) p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_player) else ""
+        miniTitle.text = if(count > 0) now.text else preview?.title ?: getString(R.string.no_track)
+        miniArtist.text = if(count > 0) p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_player)
+            else if(preview != null) preview.artist + " · " + getString(R.string.stream_pending) else ""
         miniPlay.isEnabled = play.isEnabled
         miniPrevious.isEnabled = previous.isEnabled
         miniNext.isEnabled = next.isEnabled
@@ -763,8 +790,8 @@ class MainActivity : Activity() {
                 if(sameLibrary && first < rows.size) list.setSelectionFromTop(first,top)
             }
         }
-        val bytes = p?.mediaMetadata?.artworkData
-        val coverUrl = p?.mediaMetadata?.artworkUri?.toString() ?: preview?.cover
+        val bytes = if(count > 0) p?.mediaMetadata?.artworkData else null
+        val coverUrl = if(count > 0) p?.mediaMetadata?.artworkUri?.toString() else preview?.cover
         if(coverUrl != remoteCover || bytes !== artwork) {
             remoteCover = coverUrl
             artwork = bytes
@@ -772,7 +799,7 @@ class MainActivity : Activity() {
             Glide.with(this).clear(miniCover)
             if(coverUrl != null && bytes == null) {
                 Glide.with(this).load(coverUrl).placeholder(R.drawable.ic_empty_cover).error(R.drawable.ic_empty_cover).into(cover)
-                if(count > 0) Glide.with(this).load(coverUrl).placeholder(R.mipmap.ic_launcher).error(R.mipmap.ic_launcher).into(miniCover) else miniCover.setImageResource(R.mipmap.ic_launcher)
+                Glide.with(this).load(coverUrl).placeholder(R.drawable.ic_empty_cover).error(R.drawable.ic_empty_cover).into(miniCover)
                 updateProgress()
                 return
             }
@@ -783,7 +810,7 @@ class MainActivity : Activity() {
                 while(maxOf(bounds.outWidth,bounds.outHeight)/sample > 900) sample *= 2
                 BitmapFactory.decodeByteArray(it,0,it.size,BitmapFactory.Options().apply { inSampleSize = sample })
             }
-            if(bitmap != null) { cover.setImageBitmap(bitmap); miniCover.setImageBitmap(bitmap) } else { setFallbackArt(cover); miniCover.setImageResource(R.mipmap.ic_launcher) }
+            if(bitmap != null) { cover.setImageBitmap(bitmap); miniCover.setImageBitmap(bitmap) } else { setFallbackArt(cover); miniCover.setImageResource(R.drawable.ic_empty_cover) }
         }
         updateProgress()
     }

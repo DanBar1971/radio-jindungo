@@ -35,8 +35,8 @@
     <string name="no_browser">Aucune application pour ouvrir le profil</string>
     <string name="catalog_snapshot">Liste publique de test · Lecture sur Suno</string>
     <string name="refresh_catalog">Actualiser</string>
-    <string name="catalog_provider">Source autorisée</string>
-    <string name="catalog_provider_help">Adresse HTTPS d’un catalogue autorisé, pas une page Suno.</string>
+    <string name="catalog_provider">Profil / source</string>
+    <string name="catalog_provider_help">URL du profil public Suno ou endpoint HTTPS de catalogue autorisé. Le profil ne donne pas accès au streaming. Enregistrer un profil désactive la source personnalisée.</string>
     <string name="catalog_provider_invalid">Adresse HTTPS invalide</string>
     <string name="catalog_provider_missing">Intégration Suno directe indisponible. Une source autorisée est nécessaire.</string>
     <string name="catalog_loading">Chargement du catalogue…</string>

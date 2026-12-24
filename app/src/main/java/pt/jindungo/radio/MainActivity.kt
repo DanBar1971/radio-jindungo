@@ -170,7 +170,7 @@ class MainActivity : Activity() {
         header.addView(label("RADIO JINDUNGO",if(wide) 14f else 17f).apply {
             setTypeface(null,Typeface.BOLD); maxLines = 1; setPadding(dp(5),0,0,0)
         },LinearLayout.LayoutParams(0,-2,1f))
-        artistLabel = label(prefs.getString("artist","@dj_jindungo") ?: "@dj_jindungo",13f,muted)
+        artistLabel = label(RadioPreferences.artistHandle(prefs.getString("artist",RadioPreferences.DEFAULT_ARTIST).orEmpty()) ?: RadioPreferences.DEFAULT_ARTIST,13f,muted)
         profileButton = button(artistLabel.text.toString()) { chooseArtist() }.apply {
             textSize = if(wide) 12f else 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             background = touch(Color.rgb(79,11,21),10)
@@ -356,7 +356,7 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("radio",MODE_PRIVATE)
         val input = EditText(this).apply {
             setSingleLine(true); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-            setText(prefs.getString("catalog_provider","")); hint = "https://"
+            setText(PublicCatalog.endpoint(prefs.getString("catalog_provider","").orEmpty()) ?: RadioPreferences.profileUrl(artistLabel.text.toString()) ?: RadioPreferences.DEFAULT_PROFILE_URL); hint = RadioPreferences.DEFAULT_PROFILE_URL
         }
         val dialog = AlertDialog.Builder(this).setTitle(R.string.catalog_provider)
             .setMessage(R.string.catalog_provider_help).setView(input)
@@ -364,11 +364,18 @@ class MainActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val value = input.text.toString().trim()
-                if(value.isNotEmpty() && PublicCatalog.endpoint(value) == null) input.error = getString(R.string.catalog_provider_invalid)
-                else {
-                    prefs.edit().putString("catalog_provider",value).apply()
+                val profile = RadioPreferences.profileHandle(value)
+                val endpoint = PublicCatalog.endpoint(value)
+                if(profile != null) {
+                    // A public profile is an artist selection, not a JSON/audio provider.
+                    prefs.edit().putString("artist",profile).remove("catalog_provider").apply()
+                    if(!artistLabel.text.toString().equals(profile,true)) selectedMetadata = null
+                    artistLabel.text = profile; profileButton.text = profile; refreshArtistAvatar()
                     dialog.dismiss(); showCatalogSection(selectedSection)
-                }
+                } else if(value.isEmpty() || endpoint != null) {
+                    prefs.edit().putString("catalog_provider",endpoint.orEmpty()).apply()
+                    dialog.dismiss(); showCatalogSection(selectedSection)
+                } else input.error = getString(R.string.catalog_provider_invalid)
             }
         }
         dialog.show()
@@ -397,7 +404,7 @@ class MainActivity : Activity() {
         navButtons.forEachIndexed { i,v -> v.background = touch(if(i == section) red else surface,10) }
         updatePanels()
         val handle = artistLabel.text.toString()
-        val provider = getSharedPreferences("radio",MODE_PRIVATE).getString("catalog_provider","").orEmpty()
+        val provider = PublicCatalog.endpoint(getSharedPreferences("radio",MODE_PRIVATE).getString("catalog_provider","").orEmpty()).orEmpty()
         catalogTask?.cancel(true)
         val generation = ++catalogGeneration
         if(provider.isBlank() && (!handle.equals("@dj_jindungo",true) || section == 1)) {
@@ -602,7 +609,7 @@ class MainActivity : Activity() {
 
     private fun chooseArtist() {
         val prefs = getSharedPreferences("radio", MODE_PRIVATE)
-        val input = EditText(this).apply { setSingleLine(true); setText(artistLabel.text); hint = "@artist" }
+        val input = EditText(this).apply { setSingleLine(true); setText(RadioPreferences.profileUrl(artistLabel.text.toString()) ?: RadioPreferences.DEFAULT_PROFILE_URL); hint = RadioPreferences.DEFAULT_PROFILE_URL }
         val dialog = AlertDialog.Builder(this).setTitle(R.string.change_artist).setView(input)
             .setPositiveButton(R.string.save, null).setNegativeButton(android.R.string.cancel, null).create()
         dialog.setOnShowListener {

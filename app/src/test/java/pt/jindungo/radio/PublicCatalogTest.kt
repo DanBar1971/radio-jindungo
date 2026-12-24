@@ -22,6 +22,8 @@ class PublicCatalogTest {
         assertEquals("a",page.entries.single().tracks.single().id)
     }
     @Test fun invalidEndpoints() {
+        assertNull(PublicCatalog.endpoint(RadioPreferences.DEFAULT_PROFILE_URL))
+        assertNull(PublicCatalog.endpoint("https://www.suno.com/song/123"))
         assertNull(PublicCatalog.endpoint("http://example.org/catalog"))
         assertNull(PublicCatalog.endpoint("https://name:password@example.org/catalog"))
         assertNull(PublicCatalog.endpoint("https://example.org/catalog?token=secret"))

@@ -22,3 +22,5 @@ Feedback from 0.3.0: the phone landscape configuration incorrectly switched to t
 
 ## 0.3.2 — selection and identity polish
 Show the real verified public Jindungo profile avatar separately from the selected track artwork in the mini-player. Unknown artist profiles use a neutral placeholder; no fabricated avatars. A metadata-only selection shows its title, artist and artwork in both player surfaces, with transport disabled and explicit pending-stream status. Keep the native playback queue separate. Shuffle uses an accessible icon with enabled/disabled styling. No Suno authorization or audio distribution changes.
+
+The profile/source dialog defaults to https://suno.com/@dj_jindungo (or the selected artist URL). Saving a Suno profile selects its handle and uses the public metadata path; it is never passed to the authorized JSON/audio provider. A compatible HTTPS endpoint may be configured separately in the same dialog. No authorization is inferred from a public profile.

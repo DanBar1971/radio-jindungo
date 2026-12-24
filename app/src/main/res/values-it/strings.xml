@@ -34,4 +34,21 @@
     <string name="open_suno">Apri in Suno</string>
     <string name="no_browser">Nessuna app per aprire il profilo</string>
     <string name="catalog_snapshot">Elenco pubblico di prova · Riproduzione su Suno</string>
+    <string name="refresh_catalog">Aggiorna</string>
+    <string name="catalog_provider">Fonte autorizzata</string>
+    <string name="catalog_provider_help">Indirizzo HTTPS di un catalogo autorizzato, non una pagina Suno.</string>
+    <string name="catalog_provider_invalid">Indirizzo HTTPS non valido</string>
+    <string name="catalog_provider_missing">Integrazione diretta Suno non disponibile. Serve una fonte autorizzata.</string>
+    <string name="catalog_loading">Caricamento catalogo…</string>
+    <string name="catalog_load_error">Impossibile caricare il catalogo. Riprova.</string>
+    <string name="catalog_empty">Nessun brano pubblico.</string>
+    <string name="catalog_native">Riproduzione nativa · Catalogo autorizzato</string>
+    <string name="offline_library">Libreria offline · file locali</string>
+    <string name="offline_choose">Scegli una cartella o file con +.</string>
+    <string name="catalog_export_date">Metadati Suno · %1$s</string>
+    <string name="metadata_only">Catalogo pubblico sincronizzato manualmente; streaming in attesa.</string>
+    <string name="stream_pending">Streaming Suno non ancora autorizzato.</string>
+    <string name="albums_unavailable">Album ufficiali non ancora disponibili.</string>
+    <string name="local_player">Lettore locale</string>
+    <string name="public_artist">Artista pubblico:</string>
 </resources>

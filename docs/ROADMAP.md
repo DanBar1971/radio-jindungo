@@ -50,3 +50,8 @@
 - Monotonically increasing versionCode, same release application ID.
 - Test installation then upgrade with settings preserved.
 - Release only after owner approval. Update center must verify package, signer, checksum and version before handing off to Android installer.
+
+## Native Suno acceptance gate — user correction 2026-12-23
+- No hardcoded song snapshot, no external app/browser as playback, no fake album/playlist navigation.
+- Fetch all available public songs dynamically with original covers; new songs appear without APK updates. Native Media3 playback on tap, full queue, artist browsing and collections. No listener Suno login.
+- Do not label or publish a build as fulfilling the Suno requirement until an authorized live provider is proven on-device. Contact Suno for read-only public catalog and stream integration; offer open-source code.

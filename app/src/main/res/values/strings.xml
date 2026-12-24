@@ -34,4 +34,21 @@
     <string name="open_suno">Abrir no Suno</string>
     <string name="no_browser">Nenhuma aplicação para abrir o perfil</string>
     <string name="catalog_snapshot">Lista pública de teste · Reprodução no Suno</string>
+    <string name="refresh_catalog">Atualizar</string>
+    <string name="catalog_provider">Fonte autorizada</string>
+    <string name="catalog_provider_help">Endereço HTTPS de um catálogo autorizado (não é um endereço de página Suno). Sem credenciais no APK.</string>
+    <string name="catalog_provider_invalid">Endereço HTTPS inválido</string>
+    <string name="catalog_provider_missing">A integração Suno direta ainda não está disponível. É necessária uma fonte autorizada de catálogo e áudio.</string>
+    <string name="catalog_loading">A carregar catálogo…</string>
+    <string name="catalog_load_error">Não foi possível carregar o catálogo. Tenta novamente.</string>
+    <string name="catalog_empty">Sem músicas públicas nesta secção.</string>
+    <string name="catalog_native">Reprodução nativa · Catálogo autorizado</string>
+    <string name="offline_library">Biblioteca offline · ficheiros do dispositivo</string>
+    <string name="offline_choose">Escolhe uma pasta ou ficheiros com o botão +.</string>
+    <string name="catalog_export_date">Metadados Suno · %1$s</string>
+    <string name="metadata_only">Catálogo público sincronizado manualmente; streaming Suno pendente.</string>
+    <string name="stream_pending">Streaming Suno ainda não autorizado.</string>
+    <string name="albums_unavailable">Álbuns oficiais ainda indisponíveis nesta integração.</string>
+    <string name="local_player">Local Player</string>
+    <string name="public_artist">Artista público:</string>
 </resources>

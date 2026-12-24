@@ -34,4 +34,21 @@
     <string name="open_suno">Ouvrir dans Suno</string>
     <string name="no_browser">Aucune application pour ouvrir le profil</string>
     <string name="catalog_snapshot">Liste publique de test · Lecture sur Suno</string>
+    <string name="refresh_catalog">Actualiser</string>
+    <string name="catalog_provider">Source autorisée</string>
+    <string name="catalog_provider_help">Adresse HTTPS d’un catalogue autorisé, pas une page Suno.</string>
+    <string name="catalog_provider_invalid">Adresse HTTPS invalide</string>
+    <string name="catalog_provider_missing">Intégration Suno directe indisponible. Une source autorisée est nécessaire.</string>
+    <string name="catalog_loading">Chargement du catalogue…</string>
+    <string name="catalog_load_error">Impossible de charger le catalogue. Réessayez.</string>
+    <string name="catalog_empty">Aucun titre public.</string>
+    <string name="catalog_native">Lecture native · Catalogue autorisé</string>
+    <string name="offline_library">Bibliothèque hors ligne · fichiers locaux</string>
+    <string name="offline_choose">Choisissez un dossier ou des fichiers avec +.</string>
+    <string name="catalog_export_date">Métadonnées Suno · %1$s</string>
+    <string name="metadata_only">Catalogue public synchronisé manuellement ; streaming en attente.</string>
+    <string name="stream_pending">Streaming Suno non autorisé.</string>
+    <string name="albums_unavailable">Albums officiels indisponibles pour le moment.</string>
+    <string name="local_player">Lecteur local</string>
+    <string name="public_artist">Artiste public :</string>
 </resources>

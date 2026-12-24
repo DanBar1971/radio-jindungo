@@ -9,8 +9,8 @@ android {
         applicationId = "pt.jindungo.radio"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.0"
     }
     val signingPath = System.getenv("RJ_KEYSTORE_PATH")
     val signingPassword = System.getenv("RJ_KEYSTORE_PASSWORD")
@@ -40,6 +40,8 @@ android {
 }
 
 dependencies {
+    implementation("com.github.bumptech.glide:glide:4.16.0")
+    testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-session:1.5.1")

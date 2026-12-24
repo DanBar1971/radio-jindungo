@@ -9,8 +9,8 @@ android {
         applicationId = "pt.jindungo.radio"
         minSdk = 23
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.3.3"
+        versionCode = 8
+        versionName = "0.3.4"
     }
     val signingPath = System.getenv("RJ_KEYSTORE_PATH")
     val signingPassword = System.getenv("RJ_KEYSTORE_PASSWORD")

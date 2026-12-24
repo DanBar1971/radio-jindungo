@@ -58,4 +58,6 @@
     <string name="embed_inline_notice">Lettore Suno · Premi Play</string>
     <string name="embed_stop">Ferma</string>
     <string name="embed_focus">Mostra lettore Suno</string>
+    <string name="embed_manual_play">Premi Play nel lettore Suno se necessario</string>
+    <string name="embed_playing">In riproduzione</string>
 </resources>

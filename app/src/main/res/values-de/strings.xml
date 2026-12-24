@@ -58,4 +58,6 @@
     <string name="embed_inline_notice">Suno-Player · Play</string>
     <string name="embed_stop">Stopp</string>
     <string name="embed_focus">Suno-Player anzeigen</string>
+    <string name="embed_manual_play">Bei Bedarf Play im Suno-Player drücken</string>
+    <string name="embed_playing">Wiedergabe</string>
 </resources>

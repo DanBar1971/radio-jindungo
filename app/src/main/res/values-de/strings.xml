@@ -35,8 +35,8 @@
     <string name="no_browser">Keine App zum Öffnen des Profils</string>
     <string name="catalog_snapshot">Öffentliche Testliste · Wiedergabe in Suno</string>
     <string name="refresh_catalog">Aktualisieren</string>
-    <string name="catalog_provider">Autorisierte Quelle</string>
-    <string name="catalog_provider_help">HTTPS-Adresse eines autorisierten Katalogs, keine Suno-Seite.</string>
+    <string name="catalog_provider">Profil / Quelle</string>
+    <string name="catalog_provider_help">Öffentliche Suno-Profil-URL oder autorisierter HTTPS-Katalogendpunkt. Ein Profil erlaubt kein Streaming. Das Speichern eines Profils deaktiviert eine benutzerdefinierte Quelle.</string>
     <string name="catalog_provider_invalid">Ungültige HTTPS-Adresse</string>
     <string name="catalog_provider_missing">Direkte Suno-Integration nicht verfügbar. Eine autorisierte Quelle ist erforderlich.</string>
     <string name="catalog_loading">Katalog wird geladen…</string>
@@ -51,4 +51,8 @@
     <string name="albums_unavailable">Offizielle Alben noch nicht verfügbar.</string>
     <string name="local_player">Lokaler Player</string>
     <string name="public_artist">Öffentlicher Künstler:</string>
+    <string name="embed_play">Im Suno-Player hören</string>
+    <string name="embed_help">Experimenteller Suno-Player. Tippe unten auf Play. Falls Suno die Wiedergabe blockiert oder eine Anmeldung verlangt, ist der Zugriff nicht verfügbar. Schließen zum Stoppen.</string>
+    <string name="embed_unavailable">Suno-Player konnte nicht geladen werden.</string>
+    <string name="embed_catalog_notice">Wähle einen Titel und drücke Play, um den Suno-Player zu testen.</string>
 </resources>

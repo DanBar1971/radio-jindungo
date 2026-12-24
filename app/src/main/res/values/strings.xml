@@ -35,8 +35,8 @@
     <string name="no_browser">Nenhuma aplicação para abrir o perfil</string>
     <string name="catalog_snapshot">Lista pública de teste · Reprodução no Suno</string>
     <string name="refresh_catalog">Atualizar</string>
-    <string name="catalog_provider">Fonte autorizada</string>
-    <string name="catalog_provider_help">Endereço HTTPS de um catálogo autorizado (não é um endereço de página Suno). Sem credenciais no APK.</string>
+    <string name="catalog_provider">Perfil / fonte</string>
+    <string name="catalog_provider_help">Endereço do perfil público Suno (predefinido) ou endpoint HTTPS de catálogo autorizado. Um perfil permite consultar metadados; não autoriza streaming. Guardar um perfil desativa uma fonte personalizada.</string>
     <string name="catalog_provider_invalid">Endereço HTTPS inválido</string>
     <string name="catalog_provider_missing">A integração Suno direta ainda não está disponível. É necessária uma fonte autorizada de catálogo e áudio.</string>
     <string name="catalog_loading">A carregar catálogo…</string>
@@ -51,4 +51,8 @@
     <string name="albums_unavailable">Álbuns oficiais ainda indisponíveis nesta integração.</string>
     <string name="local_player">Local Player</string>
     <string name="public_artist">Artista público:</string>
+    <string name="embed_play">Ouvir no leitor Suno</string>
+    <string name="embed_help">Leitor Suno experimental. Toca em Play no leitor abaixo. Se o Suno impedir a reprodução ou pedir sessão, o acesso não está disponível. Fecha para parar.</string>
+    <string name="embed_unavailable">Não foi possível carregar o leitor Suno.</string>
+    <string name="embed_catalog_notice">Seleciona uma música e prime Play para testar o leitor Suno.</string>
 </resources>

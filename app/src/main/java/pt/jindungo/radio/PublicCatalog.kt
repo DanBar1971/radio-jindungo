@@ -26,7 +26,8 @@ object PublicCatalog {
 
     fun endpoint(value: String): String? {
         val valid = httpsUrl(value.trim()) ?: return null
-        return valid.takeIf { URI(it).rawQuery == null }
+        val uri = URI(valid)
+        return valid.takeIf { uri.rawQuery == null && !uri.host.equals("suno.com",true) && !uri.host.equals("www.suno.com",true) }
     }
 
     private fun mediaUrl(value: String): String? {

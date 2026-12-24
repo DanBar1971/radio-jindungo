@@ -35,8 +35,8 @@
     <string name="no_browser">No hay aplicación para abrir el perfil</string>
     <string name="catalog_snapshot">Lista pública de prueba · Reproducción en Suno</string>
     <string name="refresh_catalog">Actualizar</string>
-    <string name="catalog_provider">Fuente autorizada</string>
-    <string name="catalog_provider_help">Dirección HTTPS de un catálogo autorizado. No uses una página de Suno.</string>
+    <string name="catalog_provider">Perfil / fuente</string>
+    <string name="catalog_provider_help">URL del perfil público Suno o endpoint HTTPS de catálogo autorizado. El perfil no autoriza la reproducción. Guardar un perfil desactiva la fuente personalizada.</string>
     <string name="catalog_provider_invalid">Dirección HTTPS no válida</string>
     <string name="catalog_provider_missing">La integración directa con Suno no está disponible. Se requiere una fuente autorizada.</string>
     <string name="catalog_loading">Cargando catálogo…</string>
@@ -51,4 +51,8 @@
     <string name="albums_unavailable">Álbumes oficiales aún no disponibles.</string>
     <string name="local_player">Reproductor local</string>
     <string name="public_artist">Artista público:</string>
+    <string name="embed_play">Escuchar en el reproductor Suno</string>
+    <string name="embed_help">Reproductor Suno experimental. Pulsa Play abajo. Si Suno bloquea la reproducción o requiere sesión, el acceso no está disponible. Cierra para detener.</string>
+    <string name="embed_unavailable">No se pudo cargar el reproductor Suno.</string>
+    <string name="embed_catalog_notice">Selecciona una canción y pulsa Play para probar el reproductor Suno.</string>
 </resources>

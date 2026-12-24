@@ -35,8 +35,8 @@
     <string name="no_browser">No app available to open the profile</string>
     <string name="catalog_snapshot">Public preview list · Playback on Suno</string>
     <string name="refresh_catalog">Refresh</string>
-    <string name="catalog_provider">Authorized provider</string>
-    <string name="catalog_provider_help">HTTPS address of an authorized catalog (not a Suno page URL). No credentials in the APK.</string>
+    <string name="catalog_provider">Profile / source</string>
+    <string name="catalog_provider_help">Public Suno profile URL (default) or authorized HTTPS catalog endpoint. A profile identifies the artist; it does not authorize streaming. Saving a profile disables a custom source.</string>
     <string name="catalog_provider_invalid">Invalid HTTPS address</string>
     <string name="catalog_provider_missing">Direct Suno integration is not yet available. An authorized catalog and audio provider is required.</string>
     <string name="catalog_loading">Loading catalog…</string>
@@ -51,4 +51,8 @@
     <string name="albums_unavailable">Official albums are not available in this integration yet.</string>
     <string name="local_player">Local Player</string>
     <string name="public_artist">Public artist:</string>
+    <string name="embed_play">Listen in Suno player</string>
+    <string name="embed_help">Experimental Suno player. Tap Play below. If Suno blocks playback or requires sign-in, access is unavailable. Close to stop.</string>
+    <string name="embed_unavailable">Unable to load the Suno player.</string>
+    <string name="embed_catalog_notice">Select a song and press Play to test the Suno player.</string>
 </resources>

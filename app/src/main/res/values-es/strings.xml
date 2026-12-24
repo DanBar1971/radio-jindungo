@@ -58,4 +58,6 @@
     <string name="embed_inline_notice">Reproductor Suno · Pulsa Play</string>
     <string name="embed_stop">Parar</string>
     <string name="embed_focus">Mostrar reproductor Suno</string>
+    <string name="embed_manual_play">Pulsa Play en el reproductor Suno si es necesario</string>
+    <string name="embed_playing">Reproduciendo</string>
 </resources>

@@ -58,4 +58,6 @@
     <string name="embed_inline_notice">Lecteur Suno · Play</string>
     <string name="embed_stop">Arrêter</string>
     <string name="embed_focus">Afficher le lecteur Suno</string>
+    <string name="embed_manual_play">Appuie sur Play dans le lecteur Suno si nécessaire</string>
+    <string name="embed_playing">En lecture</string>
 </resources>

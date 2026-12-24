@@ -58,4 +58,6 @@
     <string name="embed_inline_notice">Leitor Suno · Play no leitor</string>
     <string name="embed_stop">Parar</string>
     <string name="embed_focus">Mostrar leitor Suno</string>
+    <string name="embed_manual_play">Play no leitor Suno, se necessário</string>
+    <string name="embed_playing">Em reprodução</string>
 </resources>

@@ -18,8 +18,19 @@ class EmbedAutoplayTest {
         val a = EmbedAutoplay()
         a.start(0); a.recordAttempt(0); a.markDispatched()
         assertFalse(a.shouldAttempt(3000)); assertFalse(a.expired(10000))
-        assertTrue(a.expired(15000))
+        assertTrue(a.expired(35000))
         a.start(16000); assertTrue(a.shouldAttempt(16000))
+    }
+    @Test fun oneRecoveryOnlyWhenReadyAndPaused() {
+        val a = EmbedAutoplay()
+        a.start(0); a.recordAttempt(100); a.markDispatched()
+        assertFalse(a.canRecover(4099,true))
+        assertFalse(a.canRecover(5000,false))
+        assertTrue(a.canRecover(5000,true))
+        a.markRecovery()
+        assertFalse(a.canRecover(10000,true))
+        a.cancel()
+        assertFalse(a.canRecover(12000,true))
     }
     @Test fun cancelPreventsRetryAndNewSelectionResets() {
         val a = EmbedAutoplay()
@@ -28,6 +39,6 @@ class EmbedAutoplayTest {
         a.start(4000)
         assertEquals(0,a.attempts)
         assertTrue(a.shouldAttempt(4000))
-        assertTrue(a.expired(19000))
+        assertTrue(a.expired(39000))
     }
 }

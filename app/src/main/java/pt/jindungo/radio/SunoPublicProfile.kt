@@ -18,6 +18,7 @@ object SunoPublicProfile {
     private const val MAX_TRACKS = 10000
     private const val MAX_BYTES = 4000000
     data class Result(val entries: List<PublicCatalog.Entry>, val avatar: String?)
+    data class Progress(val entries: List<PublicCatalog.Entry>, val avatar: String?, val loaded: Int, val total: Int)
     private fun text(o: JSONObject, k: String): String? =
         if(o.isNull(k)) null else o.optString(k).trim().takeIf { it.isNotEmpty() }
     private fun objects(a: JSONArray): List<JSONObject> =
@@ -51,7 +52,7 @@ object SunoPublicProfile {
             c.instanceFollowRedirects = false; c.useCaches = false
             c.setRequestProperty("Accept","application/json")
             c.setRequestProperty("Cache-Control","no-cache")
-            c.setRequestProperty("User-Agent","RadioJindungo/0.3.8 (+https://github.com/DanBar1971/radio-jindungo)")
+            c.setRequestProperty("User-Agent","RadioJindungo/0.3.9 (+https://github.com/DanBar1971/radio-jindungo)")
             check(c.responseCode == 200) { "Public profile HTTP " + c.responseCode }
             val raw = c.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream()
@@ -68,9 +69,10 @@ object SunoPublicProfile {
             return JSONObject(raw)
         } finally { c.disconnect() }
     }
-    fun load(handle: String, section: Int): Result = load(handle,section,::read) { Thread.sleep(250) }
+    fun load(handle: String, section: Int, progress: (Progress)->Unit = {}): Result =
+        load(handle,section,::read,{ Thread.sleep(250) },progress)
 
-    internal fun load(handle: String,section: Int,fetch: (String)->JSONObject,pace: ()->Unit = {}): Result {
+    internal fun load(handle: String,section: Int,fetch: (String)->JSONObject,pace: ()->Unit = {},progress: (Progress)->Unit = {}): Result {
         require(section in 0..2)
         val who = artist(handle)
         val first = fetch(profileUrl(who,1))
@@ -111,6 +113,8 @@ object SunoPublicProfile {
             return Result(entries,avatar)
         }
         val songs = LinkedHashMap<String,PublicCatalog.Track>()
+        val dates = HashMap<String,String>()
+        fun entries() = songs.values.sortedByDescending { dates[it.id].orEmpty() }.map { PublicCatalog.Entry(it.id,it.title,it.artist,it.cover,listOf(it)) }
         val pageKeys = HashSet<String>()
         var consumed = 0
         for(page in 1..MAX_PAGES) {
@@ -121,9 +125,13 @@ object SunoPublicProfile {
             val rows = data.getJSONArray("clips")
             val key = objects(rows).joinToString(",") { it.optString("id") }
             check(rows.length()==0 || pageKeys.add(key)) { "Repeated profile page" }
-            objects(rows).mapNotNull { track(it,who) }.forEach { songs[it.id] = it }
+            objects(rows).forEach { row ->
+                track(row,who)?.let { songs[it.id] = it; dates[it.id] = text(row,"created_at").orEmpty() }
+            }
             consumed += rows.length()
-            if(consumed >= total) return Result(songs.values.map { PublicCatalog.Entry(it.id,it.title,it.artist,it.cover,listOf(it)) },avatar)
+            val snapshot = entries()
+            progress(Progress(snapshot,avatar,consumed.coerceAtMost(total),total))
+            if(consumed >= total) return Result(snapshot,avatar)
             check(rows.length()>0) { "Incomplete profile" }
         }
         error("Profile pagination limit reached")

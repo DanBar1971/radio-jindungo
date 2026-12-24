@@ -65,4 +65,5 @@
     <string name="embed_copy">Kopieren</string>
     <string name="live_profile_count">Experimentelles Suno-Profil · %1$d</string>
     <string name="live_profile_failed">Suno-Profil konnte nicht geladen werden. Die inoffizielle Schnittstelle ist möglicherweise nicht verfügbar.</string>
+    <string name="catalog_progress_count">Katalog wird geladen… %1$d/%2$d</string>
 </resources>

@@ -1,0 +1,2 @@
+# Public Jindungo metadata
+Exported from the creator's authorized Suno MCP connection. Only public songs from @dj_jindungo and public playlists with his public tracks are included. No audio, cookies, credentials, private material or generated stream URLs. This is an independently updateable metadata export, not live Suno discovery. Refresh the export when the artist publishes or removes songs. No official albums endpoint was available. Streaming requires an authorized provider. Do not infer album membership or claim native Suno playback until verified.

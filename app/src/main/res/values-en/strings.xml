@@ -43,4 +43,10 @@
     <string name="catalog_load_error">Unable to load catalog. Try again.</string>
     <string name="catalog_empty">No public tracks in this section.</string>
     <string name="catalog_native">Native playback · Authorized catalog</string>
+    <string name="offline_library">Offline library · device files</string>
+    <string name="offline_choose">Choose a folder or files with +.</string>
+    <string name="catalog_export_date">Suno metadata · %1$s</string>
+    <string name="metadata_only">Manually synchronized public catalog; Suno streaming pending.</string>
+    <string name="stream_pending">Suno streaming not authorized yet.</string>
+    <string name="albums_unavailable">Official albums are not available in this integration yet.</string>
 </resources>

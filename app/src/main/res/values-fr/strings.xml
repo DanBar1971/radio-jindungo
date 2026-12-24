@@ -43,4 +43,10 @@
     <string name="catalog_load_error">Impossible de charger le catalogue. Réessayez.</string>
     <string name="catalog_empty">Aucun titre public.</string>
     <string name="catalog_native">Lecture native · Catalogue autorisé</string>
+    <string name="offline_library">Bibliothèque hors ligne · fichiers locaux</string>
+    <string name="offline_choose">Choisissez un dossier ou des fichiers avec +.</string>
+    <string name="catalog_export_date">Métadonnées Suno · %1$s</string>
+    <string name="metadata_only">Catalogue public synchronisé manuellement ; streaming en attente.</string>
+    <string name="stream_pending">Streaming Suno non autorisé.</string>
+    <string name="albums_unavailable">Albums officiels indisponibles pour le moment.</string>
 </resources>

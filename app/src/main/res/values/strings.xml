@@ -43,4 +43,10 @@
     <string name="catalog_load_error">Não foi possível carregar o catálogo. Tenta novamente.</string>
     <string name="catalog_empty">Sem músicas públicas nesta secção.</string>
     <string name="catalog_native">Reprodução nativa · Catálogo autorizado</string>
+    <string name="offline_library">Biblioteca offline · ficheiros do dispositivo</string>
+    <string name="offline_choose">Escolhe uma pasta ou ficheiros com o botão +.</string>
+    <string name="catalog_export_date">Metadados Suno · %1$s</string>
+    <string name="metadata_only">Catálogo público sincronizado manualmente; streaming Suno pendente.</string>
+    <string name="stream_pending">Streaming Suno ainda não autorizado.</string>
+    <string name="albums_unavailable">Álbuns oficiais ainda indisponíveis nesta integração.</string>
 </resources>

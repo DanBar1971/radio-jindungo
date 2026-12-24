@@ -43,4 +43,10 @@
     <string name="catalog_load_error">No se puede cargar el catálogo. Inténtalo otra vez.</string>
     <string name="catalog_empty">No hay canciones públicas.</string>
     <string name="catalog_native">Reproducción nativa · Catálogo autorizado</string>
+    <string name="offline_library">Biblioteca sin conexión · archivos locales</string>
+    <string name="offline_choose">Elige una carpeta o archivos con +.</string>
+    <string name="catalog_export_date">Metadatos Suno · %1$s</string>
+    <string name="metadata_only">Catálogo público sincronizado manualmente; streaming pendiente.</string>
+    <string name="stream_pending">Streaming Suno aún no autorizado.</string>
+    <string name="albums_unavailable">Álbumes oficiales aún no disponibles.</string>
 </resources>

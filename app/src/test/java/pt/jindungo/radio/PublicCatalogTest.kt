@@ -27,4 +27,10 @@ class PublicCatalogTest {
         assertNull(PublicCatalog.endpoint("https://example.org/catalog?token=secret"))
         assertEquals("https://example.org/catalog",PublicCatalog.endpoint("https://example.org/catalog"))
     }
+
+    @Test fun metadataFeedCannotCreatePlayableTrack() {
+        val page = PublicCatalog.parsePage("""{"schema":1,"items":[$valid],"next_cursor":null}""",0,true)
+        assertNull(page.entries.single().tracks.single().audio)
+        assertEquals("https://media.example.org/a.jpg",page.entries.single().tracks.single().cover)
+    }
 }

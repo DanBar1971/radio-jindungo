@@ -43,4 +43,10 @@
     <string name="catalog_load_error">Katalog konnte nicht geladen werden. Erneut versuchen.</string>
     <string name="catalog_empty">Keine öffentlichen Titel.</string>
     <string name="catalog_native">Native Wiedergabe · Autorisierter Katalog</string>
+    <string name="offline_library">Offline-Bibliothek · lokale Dateien</string>
+    <string name="offline_choose">Ordner oder Dateien mit + auswählen.</string>
+    <string name="catalog_export_date">Suno-Metadaten · %1$s</string>
+    <string name="metadata_only">Manuell synchronisierter öffentlicher Katalog; Streaming ausstehend.</string>
+    <string name="stream_pending">Suno-Streaming noch nicht autorisiert.</string>
+    <string name="albums_unavailable">Offizielle Alben noch nicht verfügbar.</string>
 </resources>

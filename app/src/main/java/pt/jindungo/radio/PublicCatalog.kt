@@ -11,7 +11,7 @@ import javax.net.ssl.HttpsURLConnection
  * No Suno login, cookies, credentials, guessed CDN addresses or page redirects.
  */
 object PublicCatalog {
-    data class Track(val id: String, val title: String, val artist: String, val audio: String, val cover: String?)
+    data class Track(val id: String, val title: String, val artist: String, val audio: String?, val cover: String?)
     data class Entry(val id: String, val title: String, val artist: String, val cover: String?, val tracks: List<Track>)
     data class Page(val entries: List<Entry>, val next: String?)
     private const val MAX_BYTES = 2_000_000
@@ -39,30 +39,30 @@ object PublicCatalog {
     private fun nonempty(o: JSONObject, field: String): String? =
         o.optString(field).trim().takeIf { it.isNotEmpty() }
 
-    private fun parseTrack(o: JSONObject): Track? {
+    private fun parseTrack(o: JSONObject, metadataOnly: Boolean): Track? {
         if (o.optString("visibility") != "public") return null
         val id = nonempty(o,"id") ?: return null
         val title = nonempty(o,"title") ?: return null
         val artist = nonempty(o,"artist") ?: return null
-        val audio = mediaUrl(o.optString("audio_url")) ?: return null
+        val audio = if(metadataOnly) null else mediaUrl(o.optString("audio_url")) ?: return null
         return Track(id,title,artist,audio,mediaUrl(o.optString("cover_url")))
     }
 
-    fun parsePage(json: String, section: Int): Page {
+    fun parsePage(json: String, section: Int, metadataOnly: Boolean = false): Page {
         require(section in 0..2)
         val root = JSONObject(json)
         require(root.getInt("schema") == 1)
         val rows = root.getJSONArray("items")
         val entries = (0 until rows.length()).mapNotNull { i ->
             val o = rows.getJSONObject(i)
-            if(section == 0) parseTrack(o)?.let { Entry(it.id,it.title,it.artist,it.cover,listOf(it)) }
+            if(section == 0) parseTrack(o,metadataOnly)?.let { Entry(it.id,it.title,it.artist,it.cover,listOf(it)) }
             else {
                 if(o.optString("visibility") != "public") return@mapNotNull null
                 val id = nonempty(o,"id") ?: return@mapNotNull null
                 val title = nonempty(o,"title") ?: return@mapNotNull null
                 val artist = nonempty(o,"artist") ?: return@mapNotNull null
                 val members = o.getJSONArray("tracks")
-                val tracks = (0 until members.length()).mapNotNull { parseTrack(members.getJSONObject(it)) }.distinctBy { it.id }
+                val tracks = (0 until members.length()).mapNotNull { parseTrack(members.getJSONObject(it),metadataOnly) }.distinctBy { it.id }
                 if(tracks.isEmpty()) null else Entry(id,title,artist,mediaUrl(o.optString("cover_url")) ?: tracks.first().cover,tracks)
             }
         }
@@ -108,5 +108,34 @@ object PublicCatalog {
             check(cursors.add(cursor!!)) { "Repeated catalog cursor" }
         }
         error("Catalog pagination limit reached")
+    }
+
+    data class MetadataFeed(val entries: List<Entry>, val exportedAt: String)
+    // Independently refreshed public metadata export, NOT a streaming source.
+    fun loadArtistMetadata(handle: String, section: Int): MetadataFeed {
+        require(handle.equals("@dj_jindungo",true) && section in listOf(0,2))
+        val name = if(section == 0) "jindungo-songs.json" else "jindungo-playlists.json"
+        val conn = URI("https://raw.githubusercontent.com/DanBar1971/radio-jindungo/public-catalog/catalog/" + name).toURL().openConnection() as HttpsURLConnection
+        val json = try {
+            conn.connectTimeout = 8000; conn.readTimeout = 12000; conn.instanceFollowRedirects = false
+            conn.setRequestProperty("Cache-Control","no-cache")
+            check(conn.responseCode == 200)
+            conn.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                while(true) {
+                    val n = input.read(buf)
+                    if(n < 0) break
+                    check(out.size() + n <= MAX_BYTES)
+                    out.write(buf,0,n)
+                }
+                out.toString("UTF-8")
+            }
+        } finally { conn.disconnect() }
+        val root = JSONObject(json)
+        require(root.getString("source") == "official-suno-mcp-public-metadata-export")
+        val page = parsePage(json,section,true)
+        check(page.next == null && page.entries.size <= MAX_ENTRIES)
+        return MetadataFeed(page.entries.filter { it.artist.equals(handle,true) && it.tracks.all { t -> t.artist.equals(handle,true) } },root.getString("exported_at"))
     }
 }

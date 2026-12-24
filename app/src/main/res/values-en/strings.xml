@@ -63,4 +63,6 @@
     <string name="embed_starting">Starting playback…</string>
     <string name="embed_diagnostics">Player diagnostics</string>
     <string name="embed_copy">Copy</string>
+    <string name="live_profile_count">Experimental Suno profile · %1$d</string>
+    <string name="live_profile_failed">Could not load the Suno profile. The unofficial interface may be unavailable.</string>
 </resources>

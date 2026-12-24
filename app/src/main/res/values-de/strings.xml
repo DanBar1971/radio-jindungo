@@ -63,4 +63,6 @@
     <string name="embed_starting">Wiedergabe wird gestartet…</string>
     <string name="embed_diagnostics">Player-Diagnose</string>
     <string name="embed_copy">Kopieren</string>
+    <string name="live_profile_count">Experimentelles Suno-Profil · %1$d</string>
+    <string name="live_profile_failed">Suno-Profil konnte nicht geladen werden. Die inoffizielle Schnittstelle ist möglicherweise nicht verfügbar.</string>
 </resources>

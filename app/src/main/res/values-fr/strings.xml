@@ -63,4 +63,6 @@
     <string name="embed_starting">Démarrage de la lecture…</string>
     <string name="embed_diagnostics">Diagnostic du lecteur</string>
     <string name="embed_copy">Copier</string>
+    <string name="live_profile_count">Profil Suno expérimental · %1$d</string>
+    <string name="live_profile_failed">Impossible de consulter le profil Suno. Interface non officielle potentiellement indisponible.</string>
 </resources>

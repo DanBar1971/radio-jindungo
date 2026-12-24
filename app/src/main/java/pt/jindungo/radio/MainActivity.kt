@@ -66,6 +66,8 @@ class MainActivity : Activity() {
     private lateinit var miniCover: ImageView
     private lateinit var artistAvatar: ImageView
     private var loadedAvatarHandle: String? = null
+    private var liveAvatarHandle: String? = null
+    private var liveAvatarUrl: String? = null
     private lateinit var subtitle: TextView
     private var metadataOnly = false
     private var selectedMetadata: PublicCatalog.Track? = null
@@ -621,7 +623,7 @@ class MainActivity : Activity() {
     }
 
     private fun showEmbedDiagnostics() {
-        val report = "Radio Jindungo 0.3.7\n" +
+        val report = "Radio Jindungo 0.3.8\n" +
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
@@ -698,22 +700,28 @@ class MainActivity : Activity() {
         val provider = PublicCatalog.endpoint(getSharedPreferences("radio",MODE_PRIVATE).getString("catalog_provider","").orEmpty()).orEmpty()
         catalogTask?.cancel(true)
         val generation = ++catalogGeneration
-        if(provider.isBlank() && (!handle.equals("@dj_jindungo",true) || section == 1)) {
-            catalogState = getString(if(section == 1 && handle.equals("@dj_jindungo",true)) R.string.albums_unavailable else R.string.catalog_provider_missing)
+        if(provider.isBlank() && section == 1) {
+            catalogState = getString(R.string.albums_unavailable)
             refresh()
             return
         }
         catalogState = getString(R.string.catalog_loading)
         refresh()
         catalogTask = catalogWorker.submit {
-            val result = runCatching { if(provider.isBlank()) PublicCatalog.loadArtistMetadata(handle,section) else PublicCatalog.MetadataFeed(PublicCatalog.load(provider,handle,section),"") }
+            val result = runCatching { if(provider.isBlank()) SunoPublicProfile.load(handle,section) else SunoPublicProfile.Result(PublicCatalog.load(provider,handle,section),null) }
             runOnUiThread {
                 if(isDestroyed || generation != catalogGeneration) return@runOnUiThread
                 val data = result.getOrNull()
                 catalogRows = data?.entries.orEmpty()
                 metadataOnly = provider.isBlank()
-                subtitle.text = if(data != null && metadataOnly) getString(R.string.catalog_export_date,data.exportedAt.take(10)) else ""
-                catalogState = if(result.isFailure) getString(R.string.catalog_load_error)
+                subtitle.text = if(data != null && metadataOnly) getString(R.string.live_profile_count,catalogRows.size) else ""
+                if(data != null && metadataOnly) {
+                    liveAvatarHandle = handle
+                    liveAvatarUrl = data.avatar
+                    loadedAvatarHandle = null
+                    refreshArtistAvatar()
+                }
+                catalogState = if(result.isFailure) getString(if(provider.isBlank()) R.string.live_profile_failed else R.string.catalog_load_error)
                     else if(catalogRows.isEmpty()) getString(R.string.catalog_empty) else if(metadataOnly) getString(R.string.metadata_only) else ""
                 refresh()
             }
@@ -901,7 +909,7 @@ class MainActivity : Activity() {
         artistAvatar.contentDescription = handle
         Glide.with(this).clear(artistAvatar)
         artistAvatar.setImageResource(R.drawable.ic_artist_avatar)
-        ArtistProfile.avatarUrl(handle)?.let { url ->
+        (liveAvatarUrl.takeIf { liveAvatarHandle == handle } ?: ArtistProfile.avatarUrl(handle))?.let { url ->
             Glide.with(this).load(url).circleCrop().placeholder(R.drawable.ic_artist_avatar).error(R.drawable.ic_artist_avatar).into(artistAvatar)
         }
     }

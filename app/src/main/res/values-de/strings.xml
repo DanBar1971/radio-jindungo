@@ -48,7 +48,7 @@
     <string name="catalog_export_date">Suno-Metadaten · %1$s</string>
     <string name="metadata_only">Manuell synchronisierter öffentlicher Katalog; Streaming ausstehend.</string>
     <string name="stream_pending">Suno-Streaming noch nicht autorisiert.</string>
-    <string name="albums_unavailable">Offizielle Alben noch nicht verfügbar.</string>
+    <string name="albums_unavailable">Offizielle Alben: keine autorisierte Quelle konfiguriert. Das bedeutet nicht, dass der Künstler keine Alben hat.</string>
     <string name="local_player">Lokaler Player</string>
     <string name="public_artist">Öffentlicher Künstler:</string>
     <string name="embed_play">Im Suno-Player hören</string>
@@ -80,4 +80,7 @@
     <string name="update_install">Installieren</string>
     <string name="update_permission">Installation aus dieser Quelle in den Android-Einstellungen erlauben.</string>
     <string name="update_error">Update konnte nicht geprüft oder installiert werden. Verbindung prüfen und eine neuere APK mit Originalsignatur verwenden.</string>
+    <string name="album_source">Albumquelle</string>
+    <string name="album_source_help">Autorisierter HTTPS-Endpunkt für Album-Metadaten. Ohne gültige Quelle leer lassen. Titel und Playlists bleiben unverändert.</string>
+    <string name="open_suno_unavailable">Suno konnte nicht geöffnet werden. Öffne https://suno.com/ im Browser.</string>
 </resources>

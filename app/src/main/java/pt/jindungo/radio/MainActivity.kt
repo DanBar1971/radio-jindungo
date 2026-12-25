@@ -263,7 +263,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         val navNames = intArrayOf(R.string.songs,R.string.albums,R.string.playlists,R.string.local_player)
         val navIcons = intArrayOf(R.drawable.ic_music_note,R.drawable.ic_album_disc,R.drawable.ic_playlist_lines,R.drawable.ic_offline_folder)
         navNames.forEachIndexed { index,res ->
-            val item = button(getString(res)) {
+            val item = button(if(index == 3) "LOCAL" else getString(res)) {
                 if(index == 3) openLocalLibrary()
                 else {
                     selectedSection = index
@@ -282,8 +282,27 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             if(large) nav.addView(item,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { bottomMargin = dp(3) })
             else add(nav,item,1f,48)
         }
-        if(large) main.addView(ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(nav,FrameLayout.LayoutParams(-1,-2)) },LinearLayout.LayoutParams(dp(metrics.navWidth),-1).apply { rightMargin = dp(4) })
-        else root.addView(nav)
+        // SUNO is an external shortcut, not a catalog section. Keep it
+        // outside navButtons so the four existing selection indices stay intact.
+        val sunoShortcut = button("SUNO") { openSuno() }.apply {
+            contentDescription = "SUNO"
+            background = touch(Color.rgb(79,11,21),10)
+            textSize = if(compactDashboard) 11f else 13f
+            maxLines = 1
+            minWidth = 0
+            minimumWidth = 0
+            gravity = Gravity.CENTER
+            setPadding(dp(3),0,dp(3),0)
+        }
+        if(large) {
+            nav.addView(sunoShortcut,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { bottomMargin = dp(3) })
+            main.addView(ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(nav,FrameLayout.LayoutParams(-1,-2)) },LinearLayout.LayoutParams(dp(metrics.navWidth),-1).apply { rightMargin = dp(4) })
+        } else {
+            root.addView(nav)
+            // Portrait has a horizontal navigation row, so place SUNO below it
+            // rather than squeezing the original four touch targets.
+            root.addView(sunoShortcut,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { setMargins(dp(3),dp(2),dp(3),dp(3)) })
+        }
         val player = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; panel(this) }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         cover = ImageView(this).apply {
@@ -705,7 +724,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     }
 
     private fun showEmbedDiagnostics() {
-        val report = "Radio Jindungo 0.3.10\n" +
+        val report = "Radio Jindungo 0.3.11\n" +
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
@@ -722,10 +741,57 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         dialog.show(); fitDialog(dialog)
     }
 
+    // Explicit user action only; do not redirect playback or transfer credentials.
+    private fun openSuno() {
+        val app = packageManager.getLaunchIntentForPackage("com.suno.android")
+        if(app != null) {
+            try {
+                startActivity(app)
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+                // App removed/disabled after resolution; use the official site.
+            } catch (_: SecurityException) {
+                // Launch not allowed on this device; use the official site.
+            }
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://suno.com/")))
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(this,R.string.open_suno_unavailable,Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this,R.string.open_suno_unavailable,Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showSettings() {
-        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.embed_diagnostics))) { _,i ->
-            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); else -> showEmbedDiagnostics() }
+        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.album_source),getString(R.string.embed_diagnostics))) { _,i ->
+            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); 5 -> configureAlbumSource(); else -> showEmbedDiagnostics() }
         }.show()
+    }
+
+    private fun configureAlbumSource() {
+        val prefs = getSharedPreferences("radio",MODE_PRIVATE)
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setText(prefs.getString("album_source",""))
+            hint = "https://"
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.album_source)
+            .setMessage(R.string.album_source_help).setView(dialogInput(input))
+            .setPositiveButton(R.string.save,null).setNegativeButton(android.R.string.cancel,null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text.toString().trim()
+                val endpoint = PublicCatalog.endpoint(value)
+                if(value.isEmpty() || endpoint != null) {
+                    prefs.edit().putString("album_source",endpoint.orEmpty()).apply()
+                    dialog.dismiss()
+                    if(selectedSection == 1 && !offlineView && !localView) showCatalogSection(1)
+                } else input.error = getString(R.string.catalog_provider_invalid)
+            }
+        }
+        dialog.show(); fitDialog(dialog)
     }
 
     private fun configureProvider() {
@@ -781,10 +847,12 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         navButtons.forEachIndexed { i,v -> v.background = touch(if(i == section) red else surface,10) }
         updatePanels()
         val handle = artistLabel.text.toString()
-        val provider = PublicCatalog.endpoint(getSharedPreferences("radio",MODE_PRIVATE).getString("catalog_provider","").orEmpty()).orEmpty()
+        val prefs = getSharedPreferences("radio",MODE_PRIVATE)
+        val provider = PublicCatalog.endpoint(prefs.getString("catalog_provider","").orEmpty()).orEmpty()
+        val albumSource = if(section == 1) PublicCatalog.endpoint(prefs.getString("album_source","").orEmpty()).orEmpty() else ""
         catalogTask?.cancel(true)
         val generation = ++catalogGeneration
-        if(provider.isBlank() && section == 1) {
+        if(provider.isBlank() && albumSource.isBlank() && section == 1) {
             catalogState = getString(R.string.albums_unavailable)
             refresh()
             return
@@ -794,7 +862,8 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         refresh()
         catalogTask = catalogWorker.submit {
             val result = runCatching {
-                if(provider.isBlank()) SunoPublicProfile.load(handle,section) { page ->
+                if(albumSource.isNotBlank()) SunoPublicProfile.Result(PublicCatalog.load(albumSource,handle,1,albumMetadata=true),null)
+                else if(provider.isBlank()) SunoPublicProfile.load(handle,section) { page ->
                     runOnUiThread {
                         if(isDestroyed || generation != catalogGeneration) return@runOnUiThread
                         catalogLoaded = page.loaded; catalogTotal = page.total
@@ -814,16 +883,16 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 val data = result.getOrNull()
                 catalogLoading = false
                 if(data != null) catalogRows = data.entries
-                metadataOnly = provider.isBlank()
+                metadataOnly = albumSource.isNotBlank() || provider.isBlank()
                 extendCatalogQueue(generation)
                 subtitle.text = if(data != null && metadataOnly) getString(R.string.live_profile_count,catalogRows.size) else ""
-                if(data != null && metadataOnly) {
+                if(data != null && metadataOnly && albumSource.isBlank()) {
                     liveAvatarHandle = handle
                     liveAvatarUrl = data.avatar
                     loadedAvatarHandle = null
                     refreshArtistAvatar()
                 }
-                catalogState = if(result.isFailure) getString(if(provider.isBlank()) R.string.live_profile_failed else R.string.catalog_load_error)
+                catalogState = if(result.isFailure) getString(if(provider.isBlank() && albumSource.isBlank()) R.string.live_profile_failed else R.string.catalog_load_error)
                     else if(catalogRows.isEmpty()) getString(R.string.catalog_empty) else if(metadataOnly) getString(R.string.metadata_only) else ""
                 refresh()
             }

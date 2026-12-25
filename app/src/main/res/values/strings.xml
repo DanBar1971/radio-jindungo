@@ -48,7 +48,7 @@
     <string name="catalog_export_date">Metadados Suno · %1$s</string>
     <string name="metadata_only">Catálogo público sincronizado manualmente; streaming Suno pendente.</string>
     <string name="stream_pending">Streaming Suno ainda não autorizado.</string>
-    <string name="albums_unavailable">Álbuns oficiais ainda indisponíveis nesta integração.</string>
+    <string name="albums_unavailable">Álbuns oficiais: falta configurar uma fonte autorizada. Não significa que o artista não tenha álbuns.</string>
     <string name="local_player">Local Player</string>
     <string name="public_artist">Artista público:</string>
     <string name="embed_play">Ouvir no leitor Suno</string>
@@ -80,4 +80,7 @@
     <string name="update_install">Instalar</string>
     <string name="update_permission">Autoriza a instalação de aplicações desta origem nas definições Android.</string>
     <string name="update_error">Não foi possível verificar ou instalar a atualização. Confirma a ligação e usa apenas um APK mais recente com a assinatura original.</string>
+    <string name="album_source">Fonte de álbuns</string>
+    <string name="album_source_help">Endpoint HTTPS autorizado de metadados de álbuns. Deixa vazio até existir uma fonte válida. Não altera as músicas nem as playlists.</string>
+    <string name="open_suno_unavailable">Não foi possível abrir o Suno. Visita https://suno.com/ num navegador.</string>
 </resources>

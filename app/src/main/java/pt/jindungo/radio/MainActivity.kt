@@ -34,7 +34,9 @@ import androidx.media3.session.SessionToken
 import java.util.concurrent.Executor
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class MainActivity : Activity() {
+class MainActivity : Activity(), EmbedMediaService.Controls {
+    private var updates: UpdateCenter? = null
+    private fun updateCenter(): UpdateCenter = updates ?: UpdateCenter(this).also { updates = it }
     private var controller: MediaController? = null
     private var disconnect: (() -> Unit)? = null
     private var connectionGeneration = 0
@@ -448,7 +450,8 @@ class MainActivity : Activity() {
         else controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
     }
 
-    private fun closeSunoEmbed() {
+    private fun closeSunoEmbed(keepMediaSession: Boolean = false) {
+        if(!keepMediaSession) EmbedMediaService.clear(this,this)
         val web = embedWeb
         embedWeb = null
         embedTrackId = null
@@ -470,7 +473,7 @@ class MainActivity : Activity() {
     private fun showSunoEmbed(track: PublicCatalog.Track) {
         val url = SunoEmbed.url(track.id) ?: return
         if(embedTrackId == track.id) { showPlayer(); if(embedState != "playing") requestEmbedPlay(); return }
-        closeSunoEmbed()
+        closeSunoEmbed(keepMediaSession = true)
         controller?.pause()
         embedAutoplayPending = true
         embedLastCommand = "none"; embedLastObservation = "none"
@@ -507,14 +510,17 @@ class MainActivity : Activity() {
                 @Suppress("DEPRECATION")
                 override fun shouldOverrideUrlLoading(view: android.webkit.WebView,url: String): Boolean =
                     !SunoEmbed.isExactPlayer(url,track.id)
+                override fun onPageCommitVisible(view: android.webkit.WebView,url: String) {
+                    if(embedWeb === view && SunoEmbed.isExactPlayer(url,track.id)) pollEmbed()
+                }
                 override fun onPageFinished(view: android.webkit.WebView,url: String) {
                     if(embedWeb === view && SunoEmbed.isExactPlayer(url,track.id)) pollEmbed()
                 }
                 override fun onReceivedError(view: android.webkit.WebView,request: android.webkit.WebResourceRequest,error: android.webkit.WebResourceError) {
-                    if(request.isForMainFrame) { embedAutoplayPending = false; autoplay.cancel(); message.setText(R.string.embed_unavailable) }
+                    if(request.isForMainFrame && embedWeb === view) { embedAutoplayPending = false; autoplay.cancel(); embedState = "unknown"; message.setText(R.string.embed_unavailable); syncEmbedMedia() }
                 }
                 override fun onReceivedHttpError(view: android.webkit.WebView,request: android.webkit.WebResourceRequest,errorResponse: android.webkit.WebResourceResponse) {
-                    if(request.isForMainFrame) { embedAutoplayPending = false; autoplay.cancel(); message.setText(R.string.embed_unavailable) }
+                    if(request.isForMainFrame && embedWeb === view) { embedAutoplayPending = false; autoplay.cancel(); embedState = "unknown"; message.setText(R.string.embed_unavailable); syncEmbedMedia() }
                 }
             }
         }
@@ -552,14 +558,16 @@ class MainActivity : Activity() {
     // labelled, visible playback control. No media URLs, network inspection,
     // injected bridges, hidden content or access credentials are read.
     private fun requestEmbedPlay() {
-        val web = activeEmbed() ?: return
+        if(embedWeb == null) return
+        val web = activeEmbed()
         if(embedState == "ended") {
-            web.evaluateJavascript(EmbedControl.RESET_END, null)
+            web?.evaluateJavascript(EmbedControl.RESET_END, null)
             embedState = "unknown"
         }
         autoplay.start(android.os.SystemClock.elapsedRealtime())
         embedAutoplayPending = true
         embedMessage?.setText(R.string.embed_starting)
+        syncEmbedMedia()
         pollEmbed()
     }
 
@@ -570,8 +578,9 @@ class MainActivity : Activity() {
         autoplay.recordAttempt(nowMs)
         embedCommandBusy = true
         web.evaluateJavascript(EmbedControl.PLAY) { result ->
-            if(embedWeb !== web || activeEmbed() !== web) return@evaluateJavascript
+            if(embedWeb !== web) return@evaluateJavascript
             embedCommandBusy = false
+            if(activeEmbed() !== web) return@evaluateJavascript
             embedLastCommand = result?.trim('"') ?: "unknown"
             // Do not toggle a second time after dispatch; await actual playback.
             if(embedLastCommand in listOf("button-requested","icon-requested","media-requested")) autoplay.markDispatched()
@@ -579,13 +588,15 @@ class MainActivity : Activity() {
                 embedFailedObservation = embedLastObservation; embedFailedCommand = embedLastCommand
                 autoplay.cancel(); embedAutoplayPending = false
                 embedMessage?.setText(R.string.embed_manual_play)
+                syncEmbedMedia()
             }
         }
     }
 
     private fun requestEmbedPause() {
-        val web = activeEmbed() ?: return
         autoplay.cancel(); embedAutoplayPending = false
+        syncEmbedMedia()
+        val web = activeEmbed() ?: return
         web.evaluateJavascript(EmbedControl.PAUSE) { if(embedWeb === web) pollEmbed() }
     }
 
@@ -594,6 +605,7 @@ class MainActivity : Activity() {
             if(embedAutoplayPending && autoplay.expired(android.os.SystemClock.elapsedRealtime())) {
                 embedAutoplayPending = false; autoplay.cancel()
                 embedFailedCommand = "page-timeout"
+                syncEmbedMedia()
                 embedMessage?.setText(R.string.embed_manual_play)
             }
             return
@@ -601,8 +613,9 @@ class MainActivity : Activity() {
         if(embedPollBusy || embedCommandBusy) return
         embedPollBusy = true
         web.evaluateJavascript(EmbedControl.STATE) { result ->
-            if(embedWeb !== web || activeEmbed() !== web) return@evaluateJavascript
+            if(embedWeb !== web) return@evaluateJavascript
             embedPollBusy = false
+            if(activeEmbed() !== web) return@evaluateJavascript
             val observation = result?.trim('"').orEmpty()
             val parts = observation.split('|')
             val state = parts.firstOrNull().orEmpty()
@@ -639,14 +652,37 @@ class MainActivity : Activity() {
                         autoplay.markRecovery()
                         embedCommandBusy = true
                         web.evaluateJavascript(EmbedControl.RECOVER) { outcome ->
-                            if(embedWeb !== web || activeEmbed() !== web) return@evaluateJavascript
+                            if(embedWeb !== web) return@evaluateJavascript
                             embedCommandBusy = false
+                            if(activeEmbed() !== web) return@evaluateJavascript
                             embedLastCommand = "recovery:" + outcome?.trim('"').orEmpty()
                         }
                     } else attemptEmbedPlay(web)
                 }
             }
+            syncEmbedMedia()
             if(changed) refresh()
+        }
+    }
+
+    private fun syncEmbedMedia() {
+        val track = selectedMetadata ?: return
+        if(embedWeb == null || embedTrackId != track.id) return
+        val index = embedTracks.indexOfFirst { it.id == track.id }
+        EmbedMediaService.publish(this,this,EmbedMediaState(track.id,track.title,track.artist,track.cover,
+            embedState,embedAutoplayPending,
+            EmbedSelection.canStep(embedTracks.size,index,-1,embedShuffle),
+            EmbedSelection.canStep(embedTracks.size,index,1,embedShuffle)),activityVisible)
+    }
+
+    override fun onEmbedMediaCommand(command: String) {
+        if(isDestroyed || embedWeb == null) return
+        when(command) {
+            EmbedMediaService.PLAY -> if(embedState != "playing" && !embedAutoplayPending) requestEmbedPlay()
+            EmbedMediaService.PAUSE -> requestEmbedPause()
+            EmbedMediaService.PREVIOUS -> stepTrack(-1)
+            EmbedMediaService.NEXT -> stepTrack(1)
+            EmbedMediaService.STOP -> { closeSunoEmbed(); refresh() }
         }
     }
 
@@ -669,7 +705,7 @@ class MainActivity : Activity() {
     }
 
     private fun showEmbedDiagnostics() {
-        val report = "Radio Jindungo 0.3.9\n" +
+        val report = "Radio Jindungo 0.3.10\n" +
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
@@ -687,8 +723,8 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
-        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.embed_diagnostics))) { _,i ->
-            when(i) { 0 -> chooseLanguage(); 1 -> chooseArtist(); 2 -> showLocalSources(); 3 -> configureProvider(); else -> showEmbedDiagnostics() }
+        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.embed_diagnostics))) { _,i ->
+            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); else -> showEmbedDiagnostics() }
         }.show()
     }
 
@@ -1015,6 +1051,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         activityVisible = true
+        syncEmbedMedia()
         timer.removeCallbacks(tick)
         timer.post(tick)
         val generation = ++connectionGeneration
@@ -1052,6 +1089,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        updates?.close(); updates = null
         timer.removeCallbacks(tick)
         closeSunoEmbed()
         scanGeneration++
@@ -1065,6 +1103,10 @@ class MainActivity : Activity() {
     @Deprecated("Compatibility with Android's document picker")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode == UpdateCenter.PICK_APK || requestCode == UpdateCenter.ALLOW_INSTALL) {
+            updateCenter().handleResult(requestCode,resultCode,data)
+            return
+        }
         if (requestCode !in 7..8 || resultCode != RESULT_OK || data == null) return
         val uris = mutableListOf<Uri>()
         data.clipData?.let { clip -> for(i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) }
@@ -1140,6 +1182,7 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        syncEmbedMedia()
         val preview = selectedMetadata
         val p = controller.takeIf { preview == null }
         val count = p?.mediaItemCount ?: 0

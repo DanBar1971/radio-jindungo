@@ -55,3 +55,10 @@
 - No hardcoded song snapshot, no external app/browser as playback, no fake album/playlist navigation.
 - Fetch all available public songs dynamically with original covers; new songs appear without APK updates. Native Media3 playback on tap, full queue, artist browsing and collections. No listener Suno login.
 - Do not label or publish a build as fulfilling the Suno requirement until an authorized live provider is proven on-device. Contact Suno for read-only public catalog and stream integration; offer open-source code.
+
+## Update Center — 0.3.10
+- Settings > Update: current version, manual release check, release notes, download and Android confirmation; six UI languages. Stable public GitHub Releases only. No GitHub credentials or ephemeral Actions artifact URLs in the APK.
+- Release convention: tag vX.Y.Z, one uploaded asset RadioJindungo-X.Y.Z.apk with GitHub SHA-256 digest; keep same permanent signer, application ID and increasing versionCode. No automatic publication.
+- Verify exact expected repository asset URL, HTTPS redirect allowlist, size, SHA-256, installed package ID, strictly greater versionCode, expected versionName, and signer matching currently installed package. Android installer performs final signature verification. Fail closed on missing digest or incompatible release.
+- Private previews: Settings > Update > Install local APK imports a user-selected signed APK and verifies package, version and signer before invoking the installer. No public release required. No silent install, downgrade, or removal of app data. On Android 8+ the owner may need to allow installation from this app.
+- Device acceptance: signed update, invalid signer, wrong package, downgrade, missing release, offline, cancellation and retention of preferences. Update only while parked. Until a real release is approved, automatic online downloads are unavailable; test APKs remain private Actions artifacts.

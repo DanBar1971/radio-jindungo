@@ -35,6 +35,8 @@ import java.util.concurrent.Executor
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class MainActivity : Activity(), EmbedMediaService.Controls {
+    private var updates: UpdateCenter? = null
+    private fun updateCenter(): UpdateCenter = updates ?: UpdateCenter(this).also { updates = it }
     private var controller: MediaController? = null
     private var disconnect: (() -> Unit)? = null
     private var connectionGeneration = 0
@@ -721,8 +723,8 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     }
 
     private fun showSettings() {
-        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.embed_diagnostics))) { _,i ->
-            when(i) { 0 -> chooseLanguage(); 1 -> chooseArtist(); 2 -> showLocalSources(); 3 -> configureProvider(); else -> showEmbedDiagnostics() }
+        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.embed_diagnostics))) { _,i ->
+            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); else -> showEmbedDiagnostics() }
         }.show()
     }
 
@@ -1087,6 +1089,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     }
 
     override fun onDestroy() {
+        updates?.close(); updates = null
         timer.removeCallbacks(tick)
         closeSunoEmbed()
         scanGeneration++
@@ -1100,6 +1103,10 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     @Deprecated("Compatibility with Android's document picker")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode == UpdateCenter.PICK_APK || requestCode == UpdateCenter.ALLOW_INSTALL) {
+            updateCenter().handleResult(requestCode,resultCode,data)
+            return
+        }
         if (requestCode !in 7..8 || resultCode != RESULT_OK || data == null) return
         val uris = mutableListOf<Uri>()
         data.clipData?.let { clip -> for(i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) }

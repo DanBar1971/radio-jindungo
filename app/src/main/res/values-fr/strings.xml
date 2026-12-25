@@ -67,4 +67,17 @@
     <string name="live_profile_failed">Impossible de consulter le profil Suno. Interface non officielle potentiellement indisponible.</string>
     <string name="catalog_progress_count">Chargement du catalogue… %1$d/%2$d</string>
     <string name="embed_media_channel">Lecture Suno</string>
+    <string name="update_title">Mise à jour</string>
+    <string name="update_current">Version installée : %1$s</string>
+    <string name="update_parked">Mettre à jour uniquement à l’arrêt. Android demande une confirmation.</string>
+    <string name="update_check">Rechercher</string>
+    <string name="update_local">Installer un APK local</string>
+    <string name="update_none">Aucune nouvelle version publique compatible sur GitHub.</string>
+    <string name="update_available">Version %1$s disponible</string>
+    <string name="update_download">Télécharger</string>
+    <string name="update_verify">Vérification APK…</string>
+    <string name="update_verified">Paquet, version et signature vérifiés. Confirmez dans Android. Les paramètres sont conservés.</string>
+    <string name="update_install">Installer</string>
+    <string name="update_permission">Autorisez cette source dans les paramètres Android.</string>
+    <string name="update_error">Échec de la vérification ou installation. Vérifiez la connexion et utilisez un APK plus récent signé avec la clé originale.</string>
 </resources>

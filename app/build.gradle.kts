@@ -40,6 +40,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.core:core:1.13.1")
     implementation("com.github.bumptech.glide:glide:4.16.0")
     testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")

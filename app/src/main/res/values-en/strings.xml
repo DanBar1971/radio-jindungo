@@ -67,4 +67,17 @@
     <string name="live_profile_failed">Could not load the Suno profile. The unofficial interface may be unavailable.</string>
     <string name="catalog_progress_count">Loading catalog… %1$d/%2$d</string>
     <string name="embed_media_channel">Suno playback</string>
+    <string name="update_title">Update</string>
+    <string name="update_current">Installed version: %1$s</string>
+    <string name="update_parked">Update only while parked. Android asks for confirmation before installing.</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_local">Install local APK</string>
+    <string name="update_none">No newer compatible public release is available on GitHub.</string>
+    <string name="update_available">Version %1$s available</string>
+    <string name="update_download">Download</string>
+    <string name="update_verify">Verifying APK…</string>
+    <string name="update_verified">Package, version and signer verified. Confirm installation in Android. A normal upgrade preserves settings.</string>
+    <string name="update_install">Install</string>
+    <string name="update_permission">Allow installation from this source in Android settings.</string>
+    <string name="update_error">Could not verify or install the update. Check your connection and use a newer APK with the original signer.</string>
 </resources>

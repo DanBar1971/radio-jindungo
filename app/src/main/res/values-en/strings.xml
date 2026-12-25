@@ -83,4 +83,8 @@
     <string name="album_source">Album source</string>
     <string name="album_source_help">Authorized HTTPS album metadata endpoint. Leave blank until a valid source is available. Songs and playlists are unaffected.</string>
     <string name="open_suno_unavailable">Could not open Suno. Visit https://suno.com/ in a browser.</string>
+    <string name="about_version">Version</string>
+    <string name="about_installed">Installed version: %1$s\nBuild: %2$d</string>
+    <string name="about_credits">Project creator and lead: DJ Jindungo\nDevelopment assisted by ChatGPT (OpenAI)\n\nPortugal · Since 2026\nOpen source: Apache 2.0\nIndependent project, not affiliated with Suno.</string>
+    <string name="about_link_unavailable">Could not open GitHub.</string>
 </resources>

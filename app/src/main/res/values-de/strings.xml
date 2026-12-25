@@ -83,4 +83,8 @@
     <string name="album_source">Albumquelle</string>
     <string name="album_source_help">Autorisierter HTTPS-Endpunkt für Album-Metadaten. Ohne gültige Quelle leer lassen. Titel und Playlists bleiben unverändert.</string>
     <string name="open_suno_unavailable">Suno konnte nicht geöffnet werden. Öffne https://suno.com/ im Browser.</string>
+    <string name="about_version">Version</string>
+    <string name="about_installed">Installierte Version: %1$s\nBuild: %2$d</string>
+    <string name="about_credits">Projektgründer und Leitung: DJ Jindungo\nEntwicklung mit Unterstützung von ChatGPT (OpenAI)\n\nPortugal · Seit 2026\nOpen Source: Apache 2.0\nUnabhängiges Projekt, nicht mit Suno verbunden.</string>
+    <string name="about_link_unavailable">GitHub konnte nicht geöffnet werden.</string>
 </resources>

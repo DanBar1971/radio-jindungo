@@ -724,7 +724,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     }
 
     private fun showEmbedDiagnostics() {
-        val report = "Radio Jindungo 0.3.11\n" +
+        val report = "Radio Jindungo " + packageManager.getPackageInfo(packageName,0).versionName.orEmpty() + "\n" +
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
@@ -763,9 +763,33 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun showAboutVersion() {
+        val info = packageManager.getPackageInfo(packageName,0)
+        val code = if(Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        val version = info.versionName.orEmpty().ifBlank { code.toString() }
+        val message = getString(R.string.about_installed,version,code) + "\n\n" +
+            getString(R.string.about_credits)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("RADIO JINDUNGO — Car Edition")
+            .setIcon(R.mipmap.ic_launcher)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok,null)
+            .setNeutralButton("GitHub") { _,_ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/DanBar1971/radio-jindungo")))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    Toast.makeText(this,R.string.about_link_unavailable,Toast.LENGTH_LONG).show()
+                } catch (_: SecurityException) {
+                    Toast.makeText(this,R.string.about_link_unavailable,Toast.LENGTH_LONG).show()
+                }
+            }.create()
+        dialog.show(); fitDialog(dialog)
+    }
+
     private fun showSettings() {
-        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.album_source),getString(R.string.embed_diagnostics))) { _,i ->
-            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); 5 -> configureAlbumSource(); else -> showEmbedDiagnostics() }
+        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.album_source),getString(R.string.embed_diagnostics),getString(R.string.about_version))) { _,i ->
+            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); 5 -> configureAlbumSource(); 6 -> showEmbedDiagnostics(); 7 -> showAboutVersion() }
         }.show()
     }
 

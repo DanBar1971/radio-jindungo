@@ -83,4 +83,8 @@
     <string name="album_source">Fonte de álbuns</string>
     <string name="album_source_help">Endpoint HTTPS autorizado de metadados de álbuns. Deixa vazio até existir uma fonte válida. Não altera as músicas nem as playlists.</string>
     <string name="open_suno_unavailable">Não foi possível abrir o Suno. Visita https://suno.com/ num navegador.</string>
+    <string name="about_version">Versão</string>
+    <string name="about_installed">Versão instalada: %1$s\nCompilação: %2$d</string>
+    <string name="about_credits">Criação e direção do projeto: DJ Jindungo\nDesenvolvimento assistido por ChatGPT (OpenAI)\n\nPortugal · Desde 2026\nCódigo aberto: Apache 2.0\nProjeto independente, sem afiliação ao Suno.</string>
+    <string name="about_link_unavailable">Não foi possível abrir o GitHub.</string>
 </resources>

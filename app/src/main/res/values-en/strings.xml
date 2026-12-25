@@ -82,4 +82,5 @@
     <string name="update_error">Could not verify or install the update. Check your connection and use a newer APK with the original signer.</string>
     <string name="album_source">Album source</string>
     <string name="album_source_help">Authorized HTTPS album metadata endpoint. Leave blank until a valid source is available. Songs and playlists are unaffected.</string>
+    <string name="open_suno_unavailable">Could not open Suno. Visit https://suno.com/ in a browser.</string>
 </resources>

@@ -82,4 +82,5 @@
     <string name="update_error">Update konnte nicht geprüft oder installiert werden. Verbindung prüfen und eine neuere APK mit Originalsignatur verwenden.</string>
     <string name="album_source">Albumquelle</string>
     <string name="album_source_help">Autorisierter HTTPS-Endpunkt für Album-Metadaten. Ohne gültige Quelle leer lassen. Titel und Playlists bleiben unverändert.</string>
+    <string name="open_suno_unavailable">Suno konnte nicht geöffnet werden. Öffne https://suno.com/ im Browser.</string>
 </resources>

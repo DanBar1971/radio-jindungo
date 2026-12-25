@@ -82,4 +82,5 @@
     <string name="update_error">No se pudo verificar o instalar. Comprueba la conexión y utiliza un APK más reciente con la firma original.</string>
     <string name="album_source">Fuente de álbumes</string>
     <string name="album_source_help">Endpoint HTTPS autorizado de metadatos de álbumes. Deja vacío hasta disponer de una fuente válida. No cambia canciones ni listas.</string>
+    <string name="open_suno_unavailable">No se pudo abrir Suno. Visita https://suno.com/ en un navegador.</string>
 </resources>

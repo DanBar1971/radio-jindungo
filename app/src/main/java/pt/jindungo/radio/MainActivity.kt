@@ -244,9 +244,21 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         }
         refreshArtistAvatar()
         if(wide) header.addView(profileButton,LinearLayout.LayoutParams(dp((screenW * 0.23f).toInt().coerceIn(118,210)),dp(headerHeight)).apply { rightMargin = dp(4) })
-        header.addView(button(if(wide) "⚙" else getString(R.string.settings)) { showSettings() }.apply {
+        header.addView(button("SUNO") { openSuno() }.apply {
+            contentDescription = "SUNO"
+            background = touch(Color.rgb(79,11,21),10)
+            textSize = 12f
+            setPadding(dp(3),0,dp(3),0)
+            minWidth = 0
+            minimumWidth = 0
+            maxLines = 1
+        },LinearLayout.LayoutParams(dp(64),dp(headerHeight)).apply { rightMargin = dp(4) })
+        header.addView(button("⚙") { showSettings() }.apply {
             contentDescription = getString(R.string.settings); background = touch(surface,10)
-        },LinearLayout.LayoutParams(if(wide) dp(48) else -2,dp(headerHeight)))
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(0,0,0,0)
+        },LinearLayout.LayoutParams(dp(48),dp(headerHeight)))
         root.addView(header,LinearLayout.LayoutParams(-1,dp(headerHeight)))
         if(!wide) root.addView(profileButton,LinearLayout.LayoutParams(-1,dp(48)))
         val main = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
@@ -720,6 +732,28 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Radio Jindungo",report))
             }.create()
         dialog.show(); fitDialog(dialog)
+    }
+
+    // Explicit user action only; do not redirect playback or transfer credentials.
+    private fun openSuno() {
+        val app = packageManager.getLaunchIntentForPackage("com.suno.android")
+        if(app != null) {
+            try {
+                startActivity(app)
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+                // App removed/disabled after resolution; use the official site.
+            } catch (_: SecurityException) {
+                // Launch not allowed on this device; use the official site.
+            }
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://suno.com/")))
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(this,R.string.open_suno_unavailable,Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this,R.string.open_suno_unavailable,Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun showSettings() {

@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -71,6 +73,7 @@ class EmbedMediaService : Service() {
 
     private lateinit var session: MediaSession
     private lateinit var notifications: NotificationManager
+    private var rjArtwork: Bitmap? = null
     private val handler = Handler(Looper.getMainLooper())
     private var displayed: EmbedMediaState? = null
     private var foreground = false
@@ -81,6 +84,8 @@ class EmbedMediaService : Service() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // The system player needs local artwork; remote cover URIs may not load.
+        rjArtwork = BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher)
         notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) notifications.createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.embed_media_channel), NotificationManager.IMPORTANCE_LOW)
@@ -143,7 +148,13 @@ class EmbedMediaService : Service() {
             .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, state.id)
             .putString(MediaMetadata.METADATA_KEY_TITLE, state.title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, state.artist)
-        state.artwork?.let { meta.putString(MediaMetadata.METADATA_KEY_ART_URI, it) }
+        // Consistent Radio Jindungo branding on lock-screen/system controls.
+        // Keep individual song covers inside the app, not in this system tile.
+        rjArtwork?.let {
+            meta.putBitmap(MediaMetadata.METADATA_KEY_ART, it)
+            meta.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it)
+            meta.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, it)
+        }
         session.setMetadata(meta.build())
         session.setPlaybackState(PlaybackState.Builder().setActions(actions)
             .setState(playback, PlaybackState.PLAYBACK_POSITION_UNKNOWN,
@@ -153,7 +164,8 @@ class EmbedMediaService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        builder.setSmallIcon(R.drawable.ic_music_note)
+        builder.setSmallIcon(R.drawable.ic_rj_notification)
+            .setLargeIcon(rjArtwork)
             .setContentTitle(state.title).setContentText(state.artist)
             .setContentIntent(openApp()).setOnlyAlertOnce(true).setShowWhen(false)
             .setCategory(Notification.CATEGORY_TRANSPORT)

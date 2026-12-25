@@ -61,3 +61,6 @@ A navigation shortcut labelled exactly SUNO (all languages), below Local Player 
 
 ## 0.3.12 — Settings / Version
 The Version entry shows the app's installed package versionName and versionCode (including debug suffix when applicable), project credits to DJ Jindungo and ChatGPT-assisted development, license, independent status and an explicit GitHub link. Localized in all six app languages. Diagnostics now reports actual installed version rather than a hardcoded string. This does not resolve issue #17 or publish a GitHub Release. Device checks: open Settings > Version, confirm installed release/debug version and build code, all localized strings, close with OK, and test the optional GitHub link while parked.
+
+### System miniplayer branding
+The public embed media-session bridge uses the existing local RJ launcher bitmap as Android media metadata ART, ALBUM_ART and DISPLAY_ICON, and notification large icon. The small notification icon is an RJ monochrome silhouette for Android's alpha-mask rendering. Song artwork remains unchanged within the app; the separate native local-player Media3 service is unchanged. Check lock screen, notification shade and head-unit launcher on real devices, as System UI controls final rendering. Playback state and controls are unchanged.

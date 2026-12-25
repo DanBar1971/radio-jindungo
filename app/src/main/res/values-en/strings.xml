@@ -48,7 +48,7 @@
     <string name="catalog_export_date">Suno metadata · %1$s</string>
     <string name="metadata_only">Manually synchronized public catalog; Suno streaming pending.</string>
     <string name="stream_pending">Suno streaming not authorized yet.</string>
-    <string name="albums_unavailable">Official albums are not available in this integration yet.</string>
+    <string name="albums_unavailable">Official albums: authorized source not configured. This does not mean the artist has no albums.</string>
     <string name="local_player">Local Player</string>
     <string name="public_artist">Public artist:</string>
     <string name="embed_play">Listen in Suno player</string>
@@ -80,4 +80,6 @@
     <string name="update_install">Install</string>
     <string name="update_permission">Allow installation from this source in Android settings.</string>
     <string name="update_error">Could not verify or install the update. Check your connection and use a newer APK with the original signer.</string>
+    <string name="album_source">Album source</string>
+    <string name="album_source_help">Authorized HTTPS album metadata endpoint. Leave blank until a valid source is available. Songs and playlists are unaffected.</string>
 </resources>

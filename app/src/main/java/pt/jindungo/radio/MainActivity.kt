@@ -705,7 +705,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     }
 
     private fun showEmbedDiagnostics() {
-        val report = "Radio Jindungo 0.3.10\n" +
+        val report = "Radio Jindungo 0.3.11\n" +
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
@@ -723,9 +723,34 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     }
 
     private fun showSettings() {
-        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.embed_diagnostics))) { _,i ->
-            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); else -> showEmbedDiagnostics() }
+        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.album_source),getString(R.string.embed_diagnostics))) { _,i ->
+            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); 5 -> configureAlbumSource(); else -> showEmbedDiagnostics() }
         }.show()
+    }
+
+    private fun configureAlbumSource() {
+        val prefs = getSharedPreferences("radio",MODE_PRIVATE)
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setText(prefs.getString("album_source",""))
+            hint = "https://"
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.album_source)
+            .setMessage(R.string.album_source_help).setView(dialogInput(input))
+            .setPositiveButton(R.string.save,null).setNegativeButton(android.R.string.cancel,null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = input.text.toString().trim()
+                val endpoint = PublicCatalog.endpoint(value)
+                if(value.isEmpty() || endpoint != null) {
+                    prefs.edit().putString("album_source",endpoint.orEmpty()).apply()
+                    dialog.dismiss()
+                    if(selectedSection == 1 && !offlineView && !localView) showCatalogSection(1)
+                } else input.error = getString(R.string.catalog_provider_invalid)
+            }
+        }
+        dialog.show(); fitDialog(dialog)
     }
 
     private fun configureProvider() {
@@ -781,10 +806,12 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         navButtons.forEachIndexed { i,v -> v.background = touch(if(i == section) red else surface,10) }
         updatePanels()
         val handle = artistLabel.text.toString()
-        val provider = PublicCatalog.endpoint(getSharedPreferences("radio",MODE_PRIVATE).getString("catalog_provider","").orEmpty()).orEmpty()
+        val prefs = getSharedPreferences("radio",MODE_PRIVATE)
+        val provider = PublicCatalog.endpoint(prefs.getString("catalog_provider","").orEmpty()).orEmpty()
+        val albumSource = if(section == 1) PublicCatalog.endpoint(prefs.getString("album_source","").orEmpty()).orEmpty() else ""
         catalogTask?.cancel(true)
         val generation = ++catalogGeneration
-        if(provider.isBlank() && section == 1) {
+        if(provider.isBlank() && albumSource.isBlank() && section == 1) {
             catalogState = getString(R.string.albums_unavailable)
             refresh()
             return
@@ -794,7 +821,8 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         refresh()
         catalogTask = catalogWorker.submit {
             val result = runCatching {
-                if(provider.isBlank()) SunoPublicProfile.load(handle,section) { page ->
+                if(albumSource.isNotBlank()) SunoPublicProfile.Result(PublicCatalog.load(albumSource,handle,1,albumMetadata=true),null)
+                else if(provider.isBlank()) SunoPublicProfile.load(handle,section) { page ->
                     runOnUiThread {
                         if(isDestroyed || generation != catalogGeneration) return@runOnUiThread
                         catalogLoaded = page.loaded; catalogTotal = page.total
@@ -814,16 +842,16 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 val data = result.getOrNull()
                 catalogLoading = false
                 if(data != null) catalogRows = data.entries
-                metadataOnly = provider.isBlank()
+                metadataOnly = albumSource.isNotBlank() || provider.isBlank()
                 extendCatalogQueue(generation)
                 subtitle.text = if(data != null && metadataOnly) getString(R.string.live_profile_count,catalogRows.size) else ""
-                if(data != null && metadataOnly) {
+                if(data != null && metadataOnly && albumSource.isBlank()) {
                     liveAvatarHandle = handle
                     liveAvatarUrl = data.avatar
                     loadedAvatarHandle = null
                     refreshArtistAvatar()
                 }
-                catalogState = if(result.isFailure) getString(if(provider.isBlank()) R.string.live_profile_failed else R.string.catalog_load_error)
+                catalogState = if(result.isFailure) getString(if(provider.isBlank() && albumSource.isBlank()) R.string.live_profile_failed else R.string.catalog_load_error)
                     else if(catalogRows.isEmpty()) getString(R.string.catalog_empty) else if(metadataOnly) getString(R.string.metadata_only) else ""
                 refresh()
             }

@@ -71,7 +71,8 @@ object PublicCatalog {
         return Page(entries,next)
     }
 
-    fun load(provider: String, handle: String, section: Int): List<Entry> {
+    fun load(provider: String, handle: String, section: Int, albumMetadata: Boolean = false): List<Entry> {
+        require(!albumMetadata || section == 1)
         val endpoint = endpoint(provider) ?: error("No authorized catalog configured")
         val artist = RadioPreferences.artistHandle(handle) ?: error("Invalid artist")
         val type = listOf("songs","albums","playlists")[section]
@@ -100,7 +101,7 @@ object PublicCatalog {
                     }
                     bytes.toString("UTF-8")
                 }
-                parsePage(content,section)
+                if(albumMetadata) AlbumMetadata.parsePage(content,artist) else parsePage(content,section)
             } finally { conn.disconnect() }
             page.entries.forEach { output[it.id] = it }
             check(output.size <= MAX_ENTRIES) { "Catalog too large" }

@@ -244,21 +244,9 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         }
         refreshArtistAvatar()
         if(wide) header.addView(profileButton,LinearLayout.LayoutParams(dp((screenW * 0.23f).toInt().coerceIn(118,210)),dp(headerHeight)).apply { rightMargin = dp(4) })
-        header.addView(button("SUNO") { openSuno() }.apply {
-            contentDescription = "SUNO"
-            background = touch(Color.rgb(79,11,21),10)
-            textSize = 12f
-            setPadding(dp(3),0,dp(3),0)
-            minWidth = 0
-            minimumWidth = 0
-            maxLines = 1
-        },LinearLayout.LayoutParams(dp(64),dp(headerHeight)).apply { rightMargin = dp(4) })
-        header.addView(button("⚙") { showSettings() }.apply {
+        header.addView(button(if(wide) "⚙" else getString(R.string.settings)) { showSettings() }.apply {
             contentDescription = getString(R.string.settings); background = touch(surface,10)
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(0,0,0,0)
-        },LinearLayout.LayoutParams(dp(48),dp(headerHeight)))
+        },LinearLayout.LayoutParams(if(wide) dp(48) else -2,dp(headerHeight)))
         root.addView(header,LinearLayout.LayoutParams(-1,dp(headerHeight)))
         if(!wide) root.addView(profileButton,LinearLayout.LayoutParams(-1,dp(48)))
         val main = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
@@ -294,8 +282,27 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             if(large) nav.addView(item,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { bottomMargin = dp(3) })
             else add(nav,item,1f,48)
         }
-        if(large) main.addView(ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(nav,FrameLayout.LayoutParams(-1,-2)) },LinearLayout.LayoutParams(dp(metrics.navWidth),-1).apply { rightMargin = dp(4) })
-        else root.addView(nav)
+        // SUNO is an external shortcut, not a catalog section. Keep it
+        // outside navButtons so the four existing selection indices stay intact.
+        val sunoShortcut = button("SUNO") { openSuno() }.apply {
+            contentDescription = "SUNO"
+            background = touch(Color.rgb(79,11,21),10)
+            textSize = if(compactDashboard) 11f else 13f
+            maxLines = 1
+            minWidth = 0
+            minimumWidth = 0
+            gravity = Gravity.CENTER
+            setPadding(dp(3),0,dp(3),0)
+        }
+        if(large) {
+            nav.addView(sunoShortcut,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { bottomMargin = dp(3) })
+            main.addView(ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(nav,FrameLayout.LayoutParams(-1,-2)) },LinearLayout.LayoutParams(dp(metrics.navWidth),-1).apply { rightMargin = dp(4) })
+        } else {
+            root.addView(nav)
+            // Portrait has a horizontal navigation row, so place SUNO below it
+            // rather than squeezing the original four touch targets.
+            root.addView(sunoShortcut,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { setMargins(dp(3),dp(2),dp(3),dp(3)) })
+        }
         val player = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; panel(this) }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         cover = ImageView(this).apply {

@@ -184,10 +184,19 @@ class EmbedMediaService : Service() {
                 stopSelf()
                 return
             }
-        } else notifications.notify(NOTIFICATION_ID, notification)
+        } else updateMediaNotification(notification)
         handler.removeCallbacks(idle)
         // Keep paused controls for a short time, not an indefinite idle FGS.
         if (!state.canPause) handler.postDelayed(idle, 5 * 60 * 1000L)
+    }
+
+    // This notification carries MediaStyle and the active MediaSession token.
+    // Android 13 exempts genuine media-session notifications from POST_NOTIFICATIONS:
+    // https://developer.android.com/develop/ui/compose/notifications/notification-permission#exemptions
+    // Keep the lint exception scoped to this call only; no general notification exemption.
+    @android.annotation.SuppressLint("NotificationPermission")
+    private fun updateMediaNotification(notification: Notification) {
+        notifications.notify(NOTIFICATION_ID, notification)
     }
 
     private fun deactivate() {

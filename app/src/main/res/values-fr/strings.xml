@@ -66,4 +66,5 @@
     <string name="live_profile_count">Profil Suno expérimental · %1$d</string>
     <string name="live_profile_failed">Impossible de consulter le profil Suno. Interface non officielle potentiellement indisponible.</string>
     <string name="catalog_progress_count">Chargement du catalogue… %1$d/%2$d</string>
+    <string name="embed_media_channel">Lecture Suno</string>
 </resources>

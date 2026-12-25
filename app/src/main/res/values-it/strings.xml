@@ -66,4 +66,5 @@
     <string name="live_profile_count">Profilo Suno sperimentale · %1$d</string>
     <string name="live_profile_failed">Impossibile caricare il profilo Suno. La connessione non ufficiale potrebbe non essere disponibile.</string>
     <string name="catalog_progress_count">Caricamento catalogo… %1$d/%2$d</string>
+    <string name="embed_media_channel">Riproduzione Suno</string>
 </resources>

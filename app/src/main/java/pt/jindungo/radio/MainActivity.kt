@@ -263,7 +263,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         val navNames = intArrayOf(R.string.songs,R.string.albums,R.string.playlists,R.string.local_player)
         val navIcons = intArrayOf(R.drawable.ic_music_note,R.drawable.ic_album_disc,R.drawable.ic_playlist_lines,R.drawable.ic_offline_folder)
         navNames.forEachIndexed { index,res ->
-            val item = button(getString(res)) {
+            val item = button(if(index == 3) "LOCAL" else getString(res)) {
                 if(index == 3) openLocalLibrary()
                 else {
                     selectedSection = index

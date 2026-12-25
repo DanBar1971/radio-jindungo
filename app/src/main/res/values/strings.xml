@@ -87,4 +87,12 @@
     <string name="about_installed">Versão instalada: %1$s\nCompilação: %2$d</string>
     <string name="about_credits">Criação e direção do projeto: DJ Jindungo\nDesenvolvimento assistido por ChatGPT (OpenAI)\n\nPortugal · Desde 2026\nCódigo aberto: Apache 2.0\nProjeto independente, sem afiliação ao Suno.</string>
     <string name="about_link_unavailable">Não foi possível abrir o GitHub.</string>
+    <string name="album_open_profile">Perfil SUNO</string>
+    <string name="album_import">Importar JSON</string>
+    <string name="album_import_source_conflict">Limpa primeiro a fonte de álbuns e a fonte de catálogo online nas Definições.</string>
+    <string name="album_import_failed">O catálogo não é válido para o artista selecionado, ou não foi possível lê-lo.</string>
+    <string name="album_import_confirm">Importar %1$d álbuns de %2$s? Usa apenas um catálogo completo e autorizado de álbuns publicados. A atualização não é automática.</string>
+    <string name="album_import_saved">Catálogo local importado.</string>
+    <string name="album_local_count">Álbuns importados · %1$d</string>
+    <string name="album_import_notice">Catálogo local, sem sincronização automática. A reprodução continua dependente da disponibilidade pública no Suno.</string>
 </resources>

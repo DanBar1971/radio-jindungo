@@ -87,4 +87,12 @@
     <string name="about_installed">Installed version: %1$s\nBuild: %2$d</string>
     <string name="about_credits">Project creator and lead: DJ Jindungo\nDevelopment assisted by ChatGPT (OpenAI)\n\nPortugal · Since 2026\nOpen source: Apache 2.0\nIndependent project, not affiliated with Suno.</string>
     <string name="about_link_unavailable">Could not open GitHub.</string>
+    <string name="album_open_profile">SUNO profile</string>
+    <string name="album_import">Import JSON</string>
+    <string name="album_import_source_conflict">Clear the online album and catalog sources in Settings first.</string>
+    <string name="album_import_failed">The catalog is invalid for this artist or could not be read.</string>
+    <string name="album_import_confirm">Import %1$d albums by %2$s? Use only a complete, authorized catalog of published albums. It will not sync automatically.</string>
+    <string name="album_import_saved">Local catalog imported.</string>
+    <string name="album_local_count">Imported albums · %1$d</string>
+    <string name="album_import_notice">Local catalog, no automatic sync. Playback still depends on public availability on Suno.</string>
 </resources>

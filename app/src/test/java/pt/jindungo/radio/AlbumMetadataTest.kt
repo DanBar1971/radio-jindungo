@@ -29,4 +29,24 @@ class AlbumMetadataTest {
             assertTrue(parse(o).entries.isEmpty())
         }
     }
+    @Test fun completeLocalManifest() {
+        val o = json().put("next_cursor",JSONObject.NULL)
+        assertEquals(listOf(first,second),AlbumMetadata.parseManifest(o.toString(),artist).single().tracks.map { it.id })
+    }
+    @Test fun localManifestRejectsPartialOrInvalidRows() {
+        for(o in listOf(json(), json().put("next_cursor",JSONObject.NULL).also {
+            it.getJSONArray("items").getJSONObject(0).put("visibility","private")
+        }, json().put("next_cursor",JSONObject.NULL).also {
+            val rows = it.getJSONArray("items")
+            rows.put(rows.getJSONObject(0))
+        })) {
+            assertTrue(runCatching { AlbumMetadata.parseManifest(o.toString(),artist) }.isFailure)
+        }
+    }
+    @Test fun boundedLocalManifestRead() {
+        assertEquals("{}",AlbumMetadata.readManifest("{}".byteInputStream()))
+        assertTrue(runCatching {
+            AlbumMetadata.readManifest(ByteArray(AlbumMetadata.MAX_MANIFEST_BYTES + 1).inputStream())
+        }.isFailure)
+    }
 }

@@ -1,0 +1,118 @@
+name: Prepare verified Android release draft
+on:
+  workflow_dispatch:
+    inputs:
+      signed_run_id:
+        description: Successful Signed Android test build run ID for this exact main revision
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rj-verified-release-draft
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    environment: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify the selected successful signing run
+        id: candidate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED_RUN: ${{ inputs.signed_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$SIGNED_RUN" =~ ^[0-9]+$ ]]
+          version=$(sed -nE 's/^[[:space:]]*versionName = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' app/build.gradle.kts)
+          code=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+)$/\1/p' app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$code" =~ ^[0-9]+$ ]]
+          workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/signed-test.yml" --jq .id)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SIGNED_RUN" |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" --argjson workflow "$workflow_id" '
+              .workflow_id == $workflow and .head_sha == $sha and .head_branch == "main" and
+              .head_repository.full_name == $repo and .status == "completed" and .conclusion == "success"
+            ' > /dev/null
+          gh run download "$SIGNED_RUN" --repo "$GITHUB_REPOSITORY" --name "signed-preview-$version" --dir "$RUNNER_TEMP/rj-release"
+          printf 'version=%s\ncode=%s\n' "$version" "$code" >> "$GITHUB_OUTPUT"
+      - name: Verify APK bytes, permanent signer and package
+        id: verified
+        shell: bash
+        env:
+          VERSION: ${{ steps.candidate.outputs.version }}
+          CODE: ${{ steps.candidate.outputs.code }}
+          RJ_CERT_SHA256: ${{ vars.RJ_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          [[ "$RJ_CERT_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          cd "$RUNNER_TEMP/rj-release"
+          apk="RadioJindungo-$VERSION-test.apk"
+          test -f "$apk" && test -f SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 1
+          read -r expected name extra < SHA256SUMS
+          [[ "$expected" =~ ^[a-f0-9]{64}$ ]]
+          test "$name" = "$apk" && test -z "$extra"
+          actual=$(sha256sum "$apk" | cut -d' ' -f1)
+          test "$actual" = "$expected"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          tools="$sdk/build-tools/35.0.0"
+          if [[ ! -x "$tools/apksigner" || ! -x "$tools/aapt" ]]; then
+            manager="$(command -v sdkmanager || true)"
+            if [[ -z "$manager" ]]; then
+              manager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' -print -quit)"
+            fi
+            test -n "$manager"
+            (set +o pipefail; yes | "$manager" --sdk_root="$sdk" --licenses > /dev/null)
+            "$manager" --sdk_root="$sdk" "build-tools;35.0.0"
+          fi
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > VERIFIED-SIGNATURE.txt
+          grep -F 'Verified using v2 scheme (APK Signature Scheme v2): true' VERIFIED-SIGNATURE.txt >/dev/null
+          signer=$(awk -F': ' '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print tolower($2)}' VERIFIED-SIGNATURE.txt)
+          test "$signer" = "$(printf '%s' "$RJ_CERT_SHA256" | tr '[:upper:]' '[:lower:]')"
+          "$tools/aapt" dump badging "$apk" | grep -F "package: name='pt.jindungo.radio' versionCode='$CODE' versionName='$VERSION'" > /dev/null
+          mv "$apk" "RadioJindungo-$VERSION.apk"
+          sha256sum "RadioJindungo-$VERSION.apk" > SHA256SUMS
+          printf 'sha256=%s\n' "$actual" >> "$GITHUB_OUTPUT"
+      - name: Create a draft only and verify uploaded asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+          SHA256: ${{ steps.verified.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/rj-release"
+          tag="v$VERSION"
+          apk="RadioJindungo-$VERSION.apk"
+          # Never replace an existing release or tag.
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" |
+            jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)' >/dev/null
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -s -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)' >/dev/null
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+            -f tag_name="$tag" -f target_commitish="$GITHUB_SHA" \
+            -f name="Radio Jindungo $VERSION" -F draft=true -F prerelease=false \
+            -f body="Verified signed APK. DRAFT ONLY: public distribution requires explicit approval, authorization for the music integration, and device validation. Review release notes before publishing." > draft.json
+          id=$(jq -er '.id' draft.json)
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$tag" '.draft == true and .tag_name == $tag and .target_commitish == $sha' draft.json >/dev/null
+          gh release upload "$tag" "$apk" SHA256SUMS VERIFIED-SIGNATURE.txt --repo "$GITHUB_REPOSITORY"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" |
+            jq -e --arg tag "$tag" --arg name "$apk" --arg digest "sha256:$SHA256" --arg sha "$GITHUB_SHA" '
+              .draft == true and .tag_name == $tag and .target_commitish == $sha and
+              ([.assets[] | select(.name == $name and .state == "uploaded" and .digest == $digest)] | length == 1)
+            ' >/dev/null
+          printf '### Verified release draft %s\n\nAPK SHA-256: %s\n\nNo release was published. Review authorization, device validation and notes before manual publication.\n' "$tag" "$SHA256" >> "$GITHUB_STEP_SUMMARY"

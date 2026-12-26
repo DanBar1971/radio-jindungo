@@ -19,4 +19,13 @@ class DashboardLayoutTest {
     @Test fun portraitKeepsFullWidthLibrary() {
         assertFalse(DashboardLayout.metrics(360,800,false).threeColumns)
     }
+    @Test fun logoReservesSpaceForFiveButtons() {
+        for(h in listOf(320,360,400,420,480,600,720)) {
+            val m = DashboardLayout.metrics(1024,h,true)
+            assertTrue(m.brandHeight in 0..72)
+            if(m.brandHeight > 0) assertTrue(m.brandHeight + 5 * (m.navHeight + 3) + m.headerHeight + m.footerHeight + 24 <= h)
+        }
+        assertEquals(0,DashboardLayout.metrics(800,360,true).brandHeight)
+        assertEquals(72,DashboardLayout.metrics(1280,720,true).brandHeight)
+    }
 }

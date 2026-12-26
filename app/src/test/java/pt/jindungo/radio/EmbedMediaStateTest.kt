@@ -12,4 +12,10 @@ class EmbedMediaStateTest {
         assertFalse(base.copy(observed="ended").canPause)
         assertTrue(base.copy(pending=true).canPause)
     }
+    @Test fun titleIdentityStableAcrossBuffering() {
+        assertTrue(base.sameTrack(base.copy(observed="loading",pending=true)))
+        assertTrue(base.sameTrack(base.copy(observed="playing")))
+        assertFalse(base.sameTrack(base.copy(id="other")))
+        assertFalse(base.sameTrack(base.copy(title="Other title")))
+    }
 }

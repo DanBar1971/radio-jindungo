@@ -90,6 +90,13 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     private var embedFailedCommand = "none"
     private var embedPollBusy = false
     private var embedCommandBusy = false
+    private var embedBufferEvents = 0
+    private var embedStallEvents = 0
+    private var embedLastTransport = "none"
+    private var embedPollStarted = 0L
+    private var embedPollSequence = 0L
+    private var embedCommandSequence = 0L
+    private var embedCommandStarted = 0L
     private var embedTracks: List<PublicCatalog.Track> = emptyList()
     private var embedShuffle = false
     private var embedBack: ImageButton? = null
@@ -133,7 +140,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         override fun run() {
             if(activityVisible) updateProgress()
             pollEmbed()
-            if(activityVisible || embedWeb != null) timer.postDelayed(this, 750)
+            if(activityVisible || embedWeb != null) timer.postDelayed(this, if(embedAutoplayPending) 750L else 1500L)
         }
     }
     private val red = Color.rgb(209, 32, 39)
@@ -253,14 +260,14 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         root.addView(header,LinearLayout.LayoutParams(-1,dp(headerHeight)))
         if(!wide) root.addView(profileButton,LinearLayout.LayoutParams(-1,dp(48)))
         val main = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        val nav = LinearLayout(this).apply { orientation = if(large) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        if(large && !compactDashboard) {
+        val nav = LinearLayout(this).apply { orientation = if(large) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = if(large) Gravity.TOP else Gravity.CENTER_VERTICAL }
+        if(large && metrics.brandHeight > 0) {
             val brand = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "Radio Jindungo"
                 setFallbackArt(this)
             }
-            nav.addView(brand,LinearLayout.LayoutParams(-1,0,1f).apply { bottomMargin = dp(4) })
+            nav.addView(brand,LinearLayout.LayoutParams(-1,dp(metrics.brandHeight)).apply { bottomMargin = dp(4) })
         }
         navButtons = arrayListOf<Button>()
         val navNames = intArrayOf(R.string.songs,R.string.albums,R.string.playlists,R.string.local_player)
@@ -407,11 +414,11 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         val footer = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(0xEA510A15.toInt(),0xDF140407.toInt(),0xED6C0814.toInt())).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(2),Color.rgb(237,45,52)) }; setPadding(dp(4),0,dp(4),0) }
         miniCover = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(surface,10); clipToOutline = true; setImageResource(R.drawable.ic_empty_cover); setOnClickListener { showPlayer() } }
         footer.addView(miniCover,LinearLayout.LayoutParams(dp(if(wide) 36 else 44),dp(if(wide) 36 else 44)).apply { rightMargin = dp(5) })
-        miniTitle = label(getString(R.string.no_track),13f).apply { maxLines = 2; setTypeface(null,Typeface.BOLD); setOnClickListener { showPlayer() } }
+        miniTitle = label(getString(R.string.no_track),13f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTypeface(null,Typeface.BOLD); setOnClickListener { showPlayer() } }
         miniArtist = label("",12f,muted).apply { maxLines = 1; setOnClickListener { showPlayer() } }
         footer.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(miniTitle); addView(miniArtist) },LinearLayout.LayoutParams(0,-2,1f))
         miniPrevious = transport(R.drawable.ic_previous,R.string.previous) { stepTrack(-1) }
-        miniPlay = transport(R.drawable.ic_play,R.string.play,true) { togglePlayback() }
+        miniPlay = transport(R.drawable.ic_play,R.string.play,true) { togglePlayback(false) }
         miniNext = transport(R.drawable.ic_next,R.string.next) { stepTrack(1) }
         listOf(miniPrevious,miniPlay,miniNext).forEach {
             footer.addView(it,LinearLayout.LayoutParams(dp(48),dp(48)).apply { leftMargin = dp(3) })
@@ -447,13 +454,13 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         view.setImageResource(R.drawable.ic_empty_cover)
     }
 
-    private fun togglePlayback() {
+    private fun togglePlayback(revealPlayer: Boolean = true) {
         val preview = selectedMetadata
         if(preview != null && SunoEmbed.url(preview.id) != null) {
             if(embedTrackId == preview.id) {
-                showPlayer()
-                if(embedState == "playing") requestEmbedPause() else requestEmbedPlay()
-            } else showSunoEmbed(preview)
+                if(revealPlayer) showPlayer()
+                if(embedState == "playing" || embedAutoplayPending) requestEmbedPause() else requestEmbedPlay()
+            } else showSunoEmbed(preview,revealPlayer)
             return
         }
         controller?.let { p ->
@@ -473,7 +480,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         val index = embedTracks.indexOfFirst { it.id == selected.id }
         val nextIndex = EmbedSelection.nextIndex(embedTracks.size,index,direction,embedShuffle)
         if(nextIndex == null) return
-        playCatalog(embedTracks,nextIndex)
+        playCatalog(embedTracks,nextIndex,revealPlayer=false)
     }
 
     private fun toggleShuffle() {
@@ -488,6 +495,8 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         embedTrackId = null
         embedState = "unknown"; embedSeenPlaying = false; embedAutoplayPending = false; embedMessage = null
         autoplay.cancel(); embedPollBusy = false; embedCommandBusy = false
+        embedPollSequence++; embedPollStarted = 0L; embedBufferEvents = 0; embedStallEvents = 0
+        embedCommandSequence++; embedCommandStarted = 0L
         embedBack = null; embedNext = null; embedRandom = null
         if(web != null) {
             web.stopLoading(); web.onPause()
@@ -501,9 +510,9 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
 
     // The provider-owned player occupies the centre column; its own Play,
     // Pause and seek remain visible and are controlled exclusively by Suno.
-    private fun showSunoEmbed(track: PublicCatalog.Track) {
+    private fun showSunoEmbed(track: PublicCatalog.Track,revealPlayer: Boolean = true) {
         val url = SunoEmbed.url(track.id) ?: return
-        if(embedTrackId == track.id) { showPlayer(); if(embedState != "playing") requestEmbedPlay(); return }
+        if(embedTrackId == track.id) { if(revealPlayer) showPlayer(); if(embedState != "playing") requestEmbedPlay(); return }
         closeSunoEmbed(keepMediaSession = true)
         controller?.pause()
         embedAutoplayPending = true
@@ -574,7 +583,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         embedBack = back; embedNext = forward; embedRandom = random
         nativePlayer.visibility = View.GONE
         playerHost.addView(panel,FrameLayout.LayoutParams(-1,-1))
-        showPlayer()
+        if(revealPlayer) showPlayer()
         web.loadUrl(url)
         refresh()
     }
@@ -608,8 +617,10 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         if(!autoplay.shouldAttempt(nowMs)) return
         autoplay.recordAttempt(nowMs)
         embedCommandBusy = true
+        embedCommandStarted = nowMs
+        val sequence = ++embedCommandSequence
         web.evaluateJavascript(EmbedControl.PLAY) { result ->
-            if(embedWeb !== web) return@evaluateJavascript
+            if(embedWeb !== web || sequence != embedCommandSequence) return@evaluateJavascript
             embedCommandBusy = false
             if(activeEmbed() !== web) return@evaluateJavascript
             embedLastCommand = result?.trim('"') ?: "unknown"
@@ -619,13 +630,14 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 embedFailedObservation = embedLastObservation; embedFailedCommand = embedLastCommand
                 autoplay.cancel(); embedAutoplayPending = false
                 embedMessage?.setText(R.string.embed_manual_play)
-                syncEmbedMedia()
+                refresh()
             }
         }
     }
 
     private fun requestEmbedPause() {
         autoplay.cancel(); embedAutoplayPending = false
+        embedCommandSequence++; embedCommandBusy = false
         syncEmbedMedia()
         val web = activeEmbed() ?: return
         web.evaluateJavascript(EmbedControl.PAUSE) { if(embedWeb === web) pollEmbed() }
@@ -638,21 +650,40 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 embedFailedCommand = "page-timeout"
                 syncEmbedMedia()
                 embedMessage?.setText(R.string.embed_manual_play)
+                refresh()
             }
             return
         }
-        if(embedPollBusy || embedCommandBusy) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if(embedCommandBusy) {
+            if(now - embedCommandStarted < 6000L) return
+            // Delivery is uncertain; never repeat a possibly dispatched toggle.
+            embedCommandSequence++
+            embedCommandBusy = false
+            autoplay.cancel()
+            embedAutoplayPending = false
+            embedFailedCommand = "command-timeout"
+            embedFailedObservation = embedLastObservation
+            embedMessage?.setText(R.string.embed_manual_play)
+            refresh()
+        }
+        if(embedPollBusy && now - embedPollStarted < 5000L) return
         embedPollBusy = true
+        embedPollStarted = now
+        val sequence = ++embedPollSequence
         web.evaluateJavascript(EmbedControl.STATE) { result ->
-            if(embedWeb !== web) return@evaluateJavascript
+            if(embedWeb !== web || sequence != embedPollSequence) return@evaluateJavascript
             embedPollBusy = false
             if(activeEmbed() !== web) return@evaluateJavascript
             val observation = result?.trim('"').orEmpty()
             val parts = observation.split('|')
             val state = parts.firstOrNull().orEmpty()
-            embedLastObservation = observation.take(240)
+            embedLastObservation = observation.take(400)
+            embedBufferEvents = parts.firstOrNull { it.startsWith("waits=") }?.substringAfter("=")?.toIntOrNull() ?: embedBufferEvents
+            embedStallEvents = parts.firstOrNull { it.startsWith("stalls=") }?.substringAfter("=")?.toIntOrNull() ?: embedStallEvents
             if(state !in listOf("playing","paused","ended","loading","unknown","blocked")) return@evaluateJavascript
             val changed = state != embedState
+            val wasPending = embedAutoplayPending
             embedState = state
             if(state == "playing") {
                 autoplay.cancel(); embedAutoplayPending = false
@@ -679,11 +710,13 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                     embedMessage?.setText(R.string.embed_starting)
                     val ready = parts.firstOrNull { it.startsWith("ready=") }?.substringAfter("=")?.toIntOrNull() ?: -1
                     val oneAudio = parts.contains("audio=1")
-                    if(autoplay.canRecover(nowMs,state == "paused" && oneAudio && ready >= 1)) {
+                    if(autoplay.canRecover(nowMs,(state == "paused" || state == "loading") && oneAudio && ready >= 1 && parts.contains("paused=1"))) {
                         autoplay.markRecovery()
                         embedCommandBusy = true
+                        embedCommandStarted = nowMs
+                        val commandSequence = ++embedCommandSequence
                         web.evaluateJavascript(EmbedControl.RECOVER) { outcome ->
-                            if(embedWeb !== web) return@evaluateJavascript
+                            if(embedWeb !== web || commandSequence != embedCommandSequence) return@evaluateJavascript
                             embedCommandBusy = false
                             if(activeEmbed() !== web) return@evaluateJavascript
                             embedLastCommand = "recovery:" + outcome?.trim('"').orEmpty()
@@ -692,7 +725,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 }
             }
             syncEmbedMedia()
-            if(changed) refresh()
+            if(changed || wasPending != embedAutoplayPending) refresh()
         }
     }
 
@@ -708,6 +741,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
 
     override fun onEmbedMediaCommand(command: String) {
         if(isDestroyed || embedWeb == null) return
+        embedLastTransport = command
         when(command) {
             EmbedMediaService.PLAY -> if(embedState != "playing" && !embedAutoplayPending) requestEmbedPlay()
             EmbedMediaService.PAUSE -> requestEmbedPause()
@@ -740,6 +774,8 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
+            "Last system transport: " + embedLastTransport + "\n" +
+            "Buffer waits: " + embedBufferEvents + " / stalls: " + embedStallEvents + "\n" +
             "Observation: " + embedLastObservation + "\n" +
             "Playing observed: " + embedSeenPlaying + "\n" +
             "Last failure command: " + embedFailedCommand + "\n" +
@@ -1051,14 +1087,13 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         }
     }
 
-    private fun playCatalog(tracks: List<PublicCatalog.Track>,index: Int) {
+    private fun playCatalog(tracks: List<PublicCatalog.Track>,index: Int,revealPlayer: Boolean = true) {
         if(index !in tracks.indices) return
         if(tracks[index].audio == null) {
             controller?.pause(); pendingItems = null
             selectedMetadata = tracks[index]
             embedTracks = tracks.filter { it.audio == null && SunoEmbed.url(it.id) != null }
-            showPlayer()
-            if(SunoEmbed.url(tracks[index].id) != null) showSunoEmbed(tracks[index])
+            if(SunoEmbed.url(tracks[index].id) != null) showSunoEmbed(tracks[index],revealPlayer)
             else { closeSunoEmbed(); refresh() }
             return
         }
@@ -1071,7 +1106,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             MediaItem.Builder().setMediaId("catalog:" + track.id).setUri(requireNotNull(track.audio))
                 .setMediaMetadata(metadata.build()).build()
         }
-        showPlayer()
+        if(revealPlayer) showPlayer()
         loadPending()
         refresh()
     }
@@ -1412,16 +1447,18 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         embedRandom?.apply { isEnabled = embedTracks.size > 1; background = touch(if(shuffleOn) red else surface,10); contentDescription = getString(if(shuffleOn) R.string.shuffle_on else R.string.shuffle_off) }
         listOfNotNull(embedBack,embedNext,embedRandom).forEach { it.alpha = if(it.isEnabled) 1f else 0.4f }
         queue.isEnabled = count > 0
-        val playing = if(canEmbed) embedState == "playing" else p?.playWhenReady == true
+        val playing = if(canEmbed) embedState == "playing" || embedAutoplayPending else p?.playWhenReady == true
         play.setImageResource(if(playing) R.drawable.ic_pause else R.drawable.ic_play)
         play.contentDescription = getString(if(playing) R.string.pause else if(canEmbed) R.string.embed_play else R.string.play)
         shuffle.contentDescription = getString(if(shuffleOn) R.string.shuffle_on else R.string.shuffle_off)
         shuffle.background = touch(if(shuffleOn) red else surface,10)
         shuffle.alpha = if(shuffle.isEnabled) 1f else 0.40f
         queue.text = getString(R.string.queue_count,count)
-        miniTitle.text = if(count > 0) now.text else preview?.title ?: getString(R.string.no_track)
-        miniArtist.text = if(count > 0) p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_player)
-            else if(preview != null) preview.artist + " · " + getString(if(playing) R.string.embed_playing else if(canEmbed) R.string.embed_play else R.string.stream_pending) else ""
+        val footerTitle = if(count > 0) now.text.toString() else preview?.title ?: getString(R.string.no_track)
+        val footerArtist = if(count > 0) p?.mediaMetadata?.artist?.toString() ?: getString(R.string.local_player)
+            else if(preview != null) preview.artist + " · " + getString(if(embedAutoplayPending) R.string.embed_starting else if(playing) R.string.embed_playing else if(canEmbed) R.string.embed_play else R.string.stream_pending) else ""
+        if(miniTitle.text.toString() != footerTitle) miniTitle.text = footerTitle
+        if(miniArtist.text.toString() != footerArtist) miniArtist.text = footerArtist
         miniPlay.isEnabled = play.isEnabled
         miniPrevious.isEnabled = previous.isEnabled
         miniNext.isEnabled = next.isEnabled

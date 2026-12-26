@@ -132,6 +132,7 @@ class EmbedMediaService : Service() {
 
     private fun render(state: EmbedMediaState) {
         if (foreground && state == displayed) return
+        val previousDisplay = displayed
         displayed = state
         val phase = state.phase
         val playback = when (phase) {
@@ -144,6 +145,8 @@ class EmbedMediaService : Service() {
             PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP
         if (state.previous) actions = actions or PlaybackState.ACTION_SKIP_TO_PREVIOUS
         if (state.next) actions = actions or PlaybackState.ACTION_SKIP_TO_NEXT
+        // Keep metadata stable across buffering and pause transitions.
+        if(previousDisplay == null || !state.sameTrack(previousDisplay)) {
         val meta = MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, state.id)
             .putString(MediaMetadata.METADATA_KEY_TITLE, state.title)
@@ -156,6 +159,7 @@ class EmbedMediaService : Service() {
             meta.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, it)
         }
         session.setMetadata(meta.build())
+        }
         session.setPlaybackState(PlaybackState.Builder().setActions(actions)
             .setState(playback, PlaybackState.PLAYBACK_POSITION_UNKNOWN,
                 if (phase == EmbedMediaState.Phase.PLAYING) 1f else 0f).build())

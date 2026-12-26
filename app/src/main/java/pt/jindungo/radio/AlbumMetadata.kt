@@ -8,6 +8,32 @@ import org.json.JSONObject
  * Require every ordered member to be public and owned by the selected artist.
  */
 object AlbumMetadata {
+    const val MAX_MANIFEST_BYTES = 2_000_000
+
+    fun readManifest(input: java.io.InputStream): String {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while(true) {
+            val n = input.read(buffer)
+            if(n < 0) break
+            require(out.size() + n <= MAX_MANIFEST_BYTES) { "Album manifest too large" }
+            out.write(buffer,0,n)
+        }
+        return out.toString("UTF-8")
+    }
+
+    /** Local, owner-provided complete manifest; never treat it as live discovery. */
+    fun parseManifest(json: String, handle: String): List<PublicCatalog.Entry> {
+        require(json.toByteArray(Charsets.UTF_8).size <= MAX_MANIFEST_BYTES)
+        val rows = JSONObject(json).getJSONArray("items")
+        require(rows.length() in 1..1000)
+        val page = parsePage(json,handle)
+        require(page.next == null && page.entries.size == rows.length())
+        require(page.entries.map { it.id }.distinct().size == page.entries.size)
+        require(page.entries.sumOf { it.tracks.size } <= 10000)
+        return page.entries
+    }
+
     fun parsePage(json: String, handle: String): PublicCatalog.Page {
         val artist = requireNotNull(RadioPreferences.artistHandle(handle))
         val root = JSONObject(json)

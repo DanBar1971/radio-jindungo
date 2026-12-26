@@ -101,6 +101,9 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     private lateinit var libraryPanel: LinearLayout
     private lateinit var playerView: View
     private lateinit var catalogMessage: TextView
+    private var albumFallback: LinearLayout? = null
+    private var pendingAlbumArtist: String? = null
+    private var localAlbumCatalog = false
     private lateinit var catalogHeading: TextView
     private lateinit var navButtons: ArrayList<Button>
     private var largeScreen = false
@@ -371,6 +374,15 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         libraryPanel.addView(subtitle)
         catalogMessage = label("",if(wide) 11f else 13f,muted).apply { maxLines = if(wide) 2 else 4 }
         libraryPanel.addView(catalogMessage)
+        albumFallback = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = View.GONE
+            addView(button(getString(R.string.album_open_profile)) { openAlbumProfile() },
+                LinearLayout.LayoutParams(0,dp(48),1f).apply { rightMargin = dp(3) })
+            addView(button(getString(R.string.album_import)) { pickAlbumManifest() },
+                LinearLayout.LayoutParams(0,dp(48),1f))
+        }
+        libraryPanel.addView(albumFallback)
         catalogProgress = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true; visibility = View.GONE
             progressTintList = ColorStateList.valueOf(red)
@@ -724,7 +736,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     }
 
     private fun showEmbedDiagnostics() {
-        val report = "Radio Jindungo 0.3.11\n" +
+        val report = "Radio Jindungo " + packageManager.getPackageInfo(packageName,0).versionName.orEmpty() + "\n" +
             "State: " + embedState + "\n" +
             "Attempts: " + autoplay.attempts + "\n" +
             "Last command: " + embedLastCommand + "\n" +
@@ -763,10 +775,116 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun showAboutVersion() {
+        val info = packageManager.getPackageInfo(packageName,0)
+        val code = if(Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        val version = info.versionName.orEmpty().ifBlank { code.toString() }
+        val message = getString(R.string.about_installed,version,code) + "\n\n" +
+            getString(R.string.about_credits)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("RADIO JINDUNGO — Car Edition")
+            .setIcon(R.mipmap.ic_launcher)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok,null)
+            .setNeutralButton("GitHub") { _,_ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/DanBar1971/radio-jindungo")))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    Toast.makeText(this,R.string.about_link_unavailable,Toast.LENGTH_LONG).show()
+                } catch (_: SecurityException) {
+                    Toast.makeText(this,R.string.about_link_unavailable,Toast.LENGTH_LONG).show()
+                }
+            }.create()
+        dialog.show(); fitDialog(dialog)
+    }
+
     private fun showSettings() {
-        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.album_source),getString(R.string.embed_diagnostics))) { _,i ->
-            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); 5 -> configureAlbumSource(); else -> showEmbedDiagnostics() }
+        AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.album_source),getString(R.string.embed_diagnostics),getString(R.string.about_version))) { _,i ->
+            when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); 5 -> configureAlbumSource(); 6 -> showEmbedDiagnostics(); 7 -> showAboutVersion() }
         }.show()
+    }
+
+    private fun openAlbumProfile() {
+        val url = RadioPreferences.profileUrl(artistLabel.text.toString()) ?: return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))
+        } catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(this,R.string.open_suno_unavailable,Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(this,R.string.open_suno_unavailable,Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun albumManifestFile(handle: String): android.util.AtomicFile {
+        val artist = requireNotNull(RadioPreferences.artistHandle(handle)).lowercase(Locale.ROOT)
+        return android.util.AtomicFile(java.io.File(filesDir,"album_manifest_" + artist + ".json"))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickAlbumManifest() {
+        val handle = RadioPreferences.artistHandle(artistLabel.text.toString()) ?: return
+        val prefs = getSharedPreferences("radio",MODE_PRIVATE)
+        // Do not silently override an explicitly configured online source.
+        if(!prefs.getString("album_source","").isNullOrBlank() ||
+            !prefs.getString("catalog_provider","").isNullOrBlank()) {
+            Toast.makeText(this,R.string.album_import_source_conflict,Toast.LENGTH_LONG).show()
+            return
+        }
+        pendingAlbumArtist = handle
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            },93)
+        } catch (_: RuntimeException) {
+            pendingAlbumArtist = null
+            Toast.makeText(this,R.string.album_import_failed,Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun importAlbumManifest(handle: String,uri: Uri) {
+        worker.execute {
+            val result = runCatching {
+                require(uri.scheme == "content")
+                val json = requireNotNull(contentResolver.openInputStream(uri)).use(AlbumMetadata::readManifest)
+                val entries = AlbumMetadata.parseManifest(json,handle)
+                json to entries.size
+            }
+            runOnUiThread {
+                if(isDestroyed || isFinishing) return@runOnUiThread
+                val imported = result.getOrNull()
+                if(imported == null || !artistLabel.text.toString().equals(handle,true)) {
+                    Toast.makeText(this,R.string.album_import_failed,Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                AlertDialog.Builder(this).setTitle(R.string.album_import)
+                    .setMessage(getString(R.string.album_import_confirm,imported.second,handle))
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setPositiveButton(R.string.save) { _,_ ->
+                        worker.execute {
+                            val saved = runCatching {
+                                val file = albumManifestFile(handle)
+                                val out = file.startWrite()
+                                try {
+                                    out.write(imported.first.toByteArray(Charsets.UTF_8))
+                                    file.finishWrite(out)
+                                } catch (e: Exception) {
+                                    file.failWrite(out)
+                                    throw e
+                                }
+                            }.isSuccess
+                            runOnUiThread {
+                                if(isDestroyed || isFinishing) return@runOnUiThread
+                                Toast.makeText(this,if(saved) R.string.album_import_saved else R.string.album_import_failed,Toast.LENGTH_LONG).show()
+                                if(saved && selectedSection == 1 && !offlineView && !localView &&
+                                    artistLabel.text.toString().equals(handle,true)) showCatalogSection(1)
+                            }
+                        }
+                    }.show()
+            }
+        }
     }
 
     private fun configureAlbumSource() {
@@ -842,6 +960,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         selectedSection = section
         collectionTracks = null
         catalogRows = emptyList()
+        localAlbumCatalog = false
         catalogLoading = false; catalogLoaded = 0; catalogTotal = 0
         catalogHeading.setText(intArrayOf(R.string.songs,R.string.albums,R.string.playlists)[section])
         navButtons.forEachIndexed { i,v -> v.background = touch(if(i == section) red else surface,10) }
@@ -852,7 +971,10 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         val albumSource = if(section == 1) PublicCatalog.endpoint(prefs.getString("album_source","").orEmpty()).orEmpty() else ""
         catalogTask?.cancel(true)
         val generation = ++catalogGeneration
-        if(provider.isBlank() && albumSource.isBlank() && section == 1) {
+        val localAlbumFile = if(section == 1 && albumSource.isBlank() && provider.isBlank())
+            albumManifestFile(handle).takeIf { it.baseFile.exists() } else null
+        localAlbumCatalog = localAlbumFile != null
+        if(provider.isBlank() && albumSource.isBlank() && section == 1 && localAlbumFile == null) {
             catalogState = getString(R.string.albums_unavailable)
             refresh()
             return
@@ -862,7 +984,11 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         refresh()
         catalogTask = catalogWorker.submit {
             val result = runCatching {
-                if(albumSource.isNotBlank()) SunoPublicProfile.Result(PublicCatalog.load(albumSource,handle,1,albumMetadata=true),null)
+                if(localAlbumFile != null) {
+                    val json = localAlbumFile.openRead().use(AlbumMetadata::readManifest)
+                    SunoPublicProfile.Result(AlbumMetadata.parseManifest(json,handle),null)
+                }
+                else if(albumSource.isNotBlank()) SunoPublicProfile.Result(PublicCatalog.load(albumSource,handle,1,albumMetadata=true),null)
                 else if(provider.isBlank()) SunoPublicProfile.load(handle,section) { page ->
                     runOnUiThread {
                         if(isDestroyed || generation != catalogGeneration) return@runOnUiThread
@@ -885,14 +1011,15 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 if(data != null) catalogRows = data.entries
                 metadataOnly = albumSource.isNotBlank() || provider.isBlank()
                 extendCatalogQueue(generation)
-                subtitle.text = if(data != null && metadataOnly) getString(R.string.live_profile_count,catalogRows.size) else ""
-                if(data != null && metadataOnly && albumSource.isBlank()) {
+                subtitle.text = if(data != null && localAlbumCatalog) getString(R.string.album_local_count,catalogRows.size)
+                    else if(data != null && metadataOnly) getString(R.string.live_profile_count,catalogRows.size) else ""
+                if(data != null && metadataOnly && albumSource.isBlank() && localAlbumFile == null) {
                     liveAvatarHandle = handle
                     liveAvatarUrl = data.avatar
                     loadedAvatarHandle = null
                     refreshArtistAvatar()
                 }
-                catalogState = if(result.isFailure) getString(if(provider.isBlank() && albumSource.isBlank()) R.string.live_profile_failed else R.string.catalog_load_error)
+                catalogState = if(result.isFailure) getString(if(localAlbumFile != null) R.string.album_import_failed else if(provider.isBlank() && albumSource.isBlank()) R.string.live_profile_failed else R.string.catalog_load_error)
                     else if(catalogRows.isEmpty()) getString(R.string.catalog_empty) else if(metadataOnly) getString(R.string.metadata_only) else ""
                 refresh()
             }
@@ -1176,6 +1303,13 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             updateCenter().handleResult(requestCode,resultCode,data)
             return
         }
+        if(requestCode == 93) {
+            val handle = pendingAlbumArtist
+            pendingAlbumArtist = null
+            if(resultCode == RESULT_OK && handle != null && data?.data != null)
+                importAlbumManifest(handle,requireNotNull(data.data))
+            return
+        }
         if (requestCode !in 7..8 || resultCode != RESULT_OK || data == null) return
         val uris = mutableListOf<Uri>()
         data.clipData?.let { clip -> for(i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) }
@@ -1304,7 +1438,10 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             else if(loading && catalogTotal > 0) getString(R.string.catalog_progress_count,catalogLoaded,catalogTotal)
             else if(loading) getString(R.string.catalog_loading)
             else if(catalogState == getString(R.string.live_profile_failed)) catalogState
+            else if(localAlbumCatalog && catalogRows.isNotEmpty()) getString(R.string.album_import_notice)
             else if(metadataOnly && catalogRows.isNotEmpty()) getString(R.string.embed_catalog_notice) else catalogState
+        albumFallback?.visibility = if(selectedSection == 1 && !offlineView && !localView &&
+            !loading && collectionTracks == null) View.VISIBLE else View.GONE
         catalogMessage.visibility = if(catalogMessage.text.isEmpty()) View.GONE else View.VISIBLE
         queueList?.let { list ->
             val rows = if(offlineView) localItems.map { m -> LibraryRow(m.mediaId,m.mediaMetadata.title?.toString().orEmpty(),m.mediaMetadata.artist?.toString() ?: getString(R.string.local_audio),m.mediaMetadata.artworkUri?.toString(),"▶") }

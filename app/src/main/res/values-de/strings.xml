@@ -83,4 +83,16 @@
     <string name="album_source">Albumquelle</string>
     <string name="album_source_help">Autorisierter HTTPS-Endpunkt für Album-Metadaten. Ohne gültige Quelle leer lassen. Titel und Playlists bleiben unverändert.</string>
     <string name="open_suno_unavailable">Suno konnte nicht geöffnet werden. Öffne https://suno.com/ im Browser.</string>
+    <string name="about_version">Version</string>
+    <string name="about_installed">Installierte Version: %1$s\nBuild: %2$d</string>
+    <string name="about_credits">Projektgründer und Leitung: DJ Jindungo\nEntwicklung mit Unterstützung von ChatGPT (OpenAI)\n\nPortugal · Seit 2026\nOpen Source: Apache 2.0\nUnabhängiges Projekt, nicht mit Suno verbunden.</string>
+    <string name="about_link_unavailable">GitHub konnte nicht geöffnet werden.</string>
+    <string name="album_open_profile">SUNO-Profil</string>
+    <string name="album_import">JSON importieren</string>
+    <string name="album_import_source_conflict">Entferne zuerst die Online-Album- und Katalogquellen in den Einstellungen.</string>
+    <string name="album_import_failed">Der Katalog ist für diesen Künstler ungültig oder nicht lesbar.</string>
+    <string name="album_import_confirm">%1$d Alben von %2$s importieren? Nur einen vollständigen, autorisierten Katalog veröffentlichter Alben verwenden. Keine automatische Synchronisierung.</string>
+    <string name="album_import_saved">Lokaler Katalog importiert.</string>
+    <string name="album_local_count">Importierte Alben · %1$d</string>
+    <string name="album_import_notice">Lokaler Katalog ohne automatische Synchronisierung. Wiedergabe abhängig von öffentlicher Verfügbarkeit auf Suno.</string>
 </resources>

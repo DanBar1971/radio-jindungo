@@ -83,4 +83,16 @@
     <string name="album_source">Fonte album</string>
     <string name="album_source_help">Endpoint HTTPS autorizzato per i metadati degli album. Lascia vuoto senza una fonte valida. Brani e playlist restano invariati.</string>
     <string name="open_suno_unavailable">Impossibile aprire Suno. Visita https://suno.com/ nel browser.</string>
+    <string name="about_version">Versione</string>
+    <string name="about_installed">Versione installata: %1$s\nBuild: %2$d</string>
+    <string name="about_credits">Creazione e direzione del progetto: DJ Jindungo\nSviluppo assistito da ChatGPT (OpenAI)\n\nPortogallo · Dal 2026\nOpen source: Apache 2.0\nProgetto indipendente, non affiliato a Suno.</string>
+    <string name="about_link_unavailable">Impossibile aprire GitHub.</string>
+    <string name="album_open_profile">Profilo SUNO</string>
+    <string name="album_import">Importa JSON</string>
+    <string name="album_import_source_conflict">Rimuovi prima le fonti online di album e catalogo nelle impostazioni.</string>
+    <string name="album_import_failed">Catalogo non valido per questo artista o non leggibile.</string>
+    <string name="album_import_confirm">Importare %1$d album di %2$s? Usa solo un catalogo completo e autorizzato di album pubblicati. Nessuna sincronizzazione automatica.</string>
+    <string name="album_import_saved">Catalogo locale importato.</string>
+    <string name="album_local_count">Album importati · %1$d</string>
+    <string name="album_import_notice">Catalogo locale senza sincronizzazione automatica. Riproduzione secondo disponibilità pubblica su Suno.</string>
 </resources>

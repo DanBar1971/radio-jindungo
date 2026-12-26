@@ -6,7 +6,7 @@ const parts={};
 for(const m of source.matchAll(/private const val (\w+) = """([\s\S]*?)"""/g))parts[m[1]]=m[2];
 function script(name) {
   const expr=source.split('\n').find(l=>l.trim().startsWith('val '+name+' = ')).split(' = ')[1];
-  return Array.from(expr.matchAll(/"""([\s\S]*?)"""|\b(FIND|PLAY_NAMES|PAUSE_NAMES)\b/g),m=>m[1]??parts[m[2]]).join('');
+  return Array.from(expr.matchAll(/"""([\s\S]*?)"""|\b(AUDIO|FIND|PLAY_NAMES|PAUSE_NAMES)\b/g),m=>m[1]??parts[m[2]]).join('');
 }
 function button({label='',size=48,radius='999px',svg=true,hidden=false,link=false}={}) {
   return {clicks:0,disabled:false,textContent:'',getAttribute:k=>k==='aria-label'?label:null,
@@ -60,3 +60,18 @@ const unready=audio(0,true);assert.equal(run('RECOVER',[],[unready]),'waiting');
 const running=audio(4,false);assert.equal(run('RECOVER',[],[running]),'waiting');assert.equal(running.plays,0);
 assert.equal(run('RECOVER',[],[audio(4,true),audio(4,true)]),'waiting');
 console.log('Non-toggle recovery fixtures passed');
+
+const stuckAtEnd=audio(4,false),endSession=session(stuckAtEnd);
+stuckAtEnd.currentTime=20;endSession.state();
+stuckAtEnd.currentTime=180;stuckAtEnd.paused=true;stuckAtEnd.fire('timeupdate');
+assert.match(endSession.state(),/^ended/,'terminal paused at exact duration');
+const waitingAudio=audio(2,false),waitSession=session(waitingAudio);
+waitingAudio.currentTime=20;waitSession.state();waitingAudio.fire('waiting');waitingAudio.fire('stalled');
+assert.match(waitSession.state(),/waits=1\|stalls=1/);
+const fast=audio(4,false);fast.currentTime=25;
+const fastCtx={window:{},document:{querySelectorAll:s=>{if(s==='audio')return [fast];throw Error('button scan on playback');},addEventListener(){}},getComputedStyle(){throw Error('layout read on playback')}};
+assert.match(vm.runInNewContext(script('STATE'),fastCtx),/^playing/);
+const stalePause=audio(4,true);
+assert.equal(run('PLAY',[button({label:'Pause'})],[stalePause]),'media-requested');
+assert.equal(stalePause.plays,1);
+console.log('Car stability fixtures passed');

@@ -95,6 +95,8 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     private var embedLastTransport = "none"
     private var embedPollStarted = 0L
     private var embedPollSequence = 0L
+    private var embedCommandSequence = 0L
+    private var embedCommandStarted = 0L
     private var embedTracks: List<PublicCatalog.Track> = emptyList()
     private var embedShuffle = false
     private var embedBack: ImageButton? = null
@@ -494,6 +496,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         embedState = "unknown"; embedSeenPlaying = false; embedAutoplayPending = false; embedMessage = null
         autoplay.cancel(); embedPollBusy = false; embedCommandBusy = false
         embedPollSequence++; embedPollStarted = 0L; embedBufferEvents = 0; embedStallEvents = 0
+        embedCommandSequence++; embedCommandStarted = 0L
         embedBack = null; embedNext = null; embedRandom = null
         if(web != null) {
             web.stopLoading(); web.onPause()
@@ -614,8 +617,10 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         if(!autoplay.shouldAttempt(nowMs)) return
         autoplay.recordAttempt(nowMs)
         embedCommandBusy = true
+        embedCommandStarted = nowMs
+        val sequence = ++embedCommandSequence
         web.evaluateJavascript(EmbedControl.PLAY) { result ->
-            if(embedWeb !== web) return@evaluateJavascript
+            if(embedWeb !== web || sequence != embedCommandSequence) return@evaluateJavascript
             embedCommandBusy = false
             if(activeEmbed() !== web) return@evaluateJavascript
             embedLastCommand = result?.trim('"') ?: "unknown"
@@ -625,13 +630,14 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 embedFailedObservation = embedLastObservation; embedFailedCommand = embedLastCommand
                 autoplay.cancel(); embedAutoplayPending = false
                 embedMessage?.setText(R.string.embed_manual_play)
-                syncEmbedMedia()
+                refresh()
             }
         }
     }
 
     private fun requestEmbedPause() {
         autoplay.cancel(); embedAutoplayPending = false
+        embedCommandSequence++; embedCommandBusy = false
         syncEmbedMedia()
         val web = activeEmbed() ?: return
         web.evaluateJavascript(EmbedControl.PAUSE) { if(embedWeb === web) pollEmbed() }
@@ -644,11 +650,23 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 embedFailedCommand = "page-timeout"
                 syncEmbedMedia()
                 embedMessage?.setText(R.string.embed_manual_play)
+                refresh()
             }
             return
         }
         val now = android.os.SystemClock.elapsedRealtime()
-        if(embedCommandBusy) return
+        if(embedCommandBusy) {
+            if(now - embedCommandStarted < 6000L) return
+            // Delivery is uncertain; never repeat a possibly dispatched toggle.
+            embedCommandSequence++
+            embedCommandBusy = false
+            autoplay.cancel()
+            embedAutoplayPending = false
+            embedFailedCommand = "command-timeout"
+            embedFailedObservation = embedLastObservation
+            embedMessage?.setText(R.string.embed_manual_play)
+            refresh()
+        }
         if(embedPollBusy && now - embedPollStarted < 5000L) return
         embedPollBusy = true
         embedPollStarted = now
@@ -695,8 +713,10 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                     if(autoplay.canRecover(nowMs,(state == "paused" || state == "loading") && oneAudio && ready >= 1 && parts.contains("paused=1"))) {
                         autoplay.markRecovery()
                         embedCommandBusy = true
+                        embedCommandStarted = nowMs
+                        val commandSequence = ++embedCommandSequence
                         web.evaluateJavascript(EmbedControl.RECOVER) { outcome ->
-                            if(embedWeb !== web) return@evaluateJavascript
+                            if(embedWeb !== web || commandSequence != embedCommandSequence) return@evaluateJavascript
                             embedCommandBusy = false
                             if(activeEmbed() !== web) return@evaluateJavascript
                             embedLastCommand = "recovery:" + outcome?.trim('"').orEmpty()

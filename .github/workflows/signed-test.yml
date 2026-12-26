@@ -62,7 +62,18 @@ jobs:
           trap 'rm -f "$RJ_KEYSTORE_PATH"' EXIT
           printf '%s' "$RJ_KEYSTORE_B64" | base64 --decode > "$RJ_KEYSTORE_PATH"
           unset RJ_KEYSTORE_B64
-          gradle --no-daemon :app:lintRelease :app:testReleaseUnitTest :app:assembleRelease
+          # Retry only temporary Maven/Gradle HTTP 429 responses.
+          # A failed build never reaches the APK verification or upload steps.
+          for attempt in 1 2 3; do
+            if gradle --no-daemon :app:lintRelease :app:testReleaseUnitTest :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/signed-gradle-build.log"; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]] || ! grep -Eq 'status code 429|HTTP 429|429 Too Many Requests' "$RUNNER_TEMP/signed-gradle-build.log"; then
+              exit 1
+            fi
+            echo "Transient HTTP 429 during signed build (attempt $attempt/3); retrying."
+            sleep "$((attempt * 30))"
+          done
           apk=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-cert.txt"
           actual=$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2)}' "$RUNNER_TEMP/apk-cert.txt")

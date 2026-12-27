@@ -384,7 +384,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         albumFallback = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
-            addView(button(getString(R.string.album_open_profile)) { openAlbumProfile() },
+            addView(button(getString(R.string.album_source)) { configureAlbumSource() },
                 LinearLayout.LayoutParams(0,dp(48),1f).apply { rightMargin = dp(3) })
             addView(button(getString(R.string.album_import)) { pickAlbumManifest() },
                 LinearLayout.LayoutParams(0,dp(48),1f))
@@ -539,7 +539,12 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             settings.setSupportMultipleWindows(false)
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this,false)
             setOnTouchListener { _,event ->
-                if(event.actionMasked == android.view.MotionEvent.ACTION_DOWN) { autoplay.cancel(); embedAutoplayPending = false }
+                if(event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                    autoplay.cancel(); embedAutoplayPending = false
+                    embedPollSequence++; embedPollBusy = false
+                    embedCommandSequence++; embedCommandBusy = false
+                    syncEmbedMedia()
+                }
                 false
             }
             webViewClient = object : android.webkit.WebViewClient() {
@@ -637,6 +642,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
 
     private fun requestEmbedPause() {
         autoplay.cancel(); embedAutoplayPending = false
+        embedPollSequence++; embedPollBusy = false
         embedCommandSequence++; embedCommandBusy = false
         syncEmbedMedia()
         val web = activeEmbed() ?: return
@@ -686,7 +692,11 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             val wasPending = embedAutoplayPending
             embedState = state
             if(state == "playing") {
-                autoplay.cancel(); embedAutoplayPending = false
+                val position = parts.firstOrNull { it.startsWith("pos=") }?.substringAfter("=")?.toLongOrNull() ?: -1L
+                val nowMs = android.os.SystemClock.elapsedRealtime()
+                if(!embedAutoplayPending || autoplay.observePlaying(nowMs,position) || autoplay.expired(nowMs)) {
+                    autoplay.cancel(); embedAutoplayPending = false
+                }
                 embedSeenPlaying = true
                 embedMessage?.setText(R.string.embed_playing)
             } else if(state == "blocked") {
@@ -701,6 +711,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 // End of queue: do not leave the provider repeating the last track.
                 web.evaluateJavascript(EmbedControl.PAUSE, null)
             } else if(embedAutoplayPending) {
+                autoplay.observeInterrupted()
                 val nowMs = android.os.SystemClock.elapsedRealtime()
                 if(autoplay.expired(nowMs)) {
                     embedFailedObservation = embedLastObservation; embedFailedCommand = embedLastCommand
@@ -839,17 +850,6 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         AlertDialog.Builder(this).setItems(arrayOf(getString(R.string.update_title),getString(R.string.language),getString(R.string.change_artist),getString(R.string.local_audio),getString(R.string.catalog_provider),getString(R.string.album_source),getString(R.string.embed_diagnostics),getString(R.string.about_version))) { _,i ->
             when(i) { 0 -> updateCenter().show(); 1 -> chooseLanguage(); 2 -> chooseArtist(); 3 -> showLocalSources(); 4 -> configureProvider(); 5 -> configureAlbumSource(); 6 -> showEmbedDiagnostics(); 7 -> showAboutVersion() }
         }.show()
-    }
-
-    private fun openAlbumProfile() {
-        val url = RadioPreferences.profileUrl(artistLabel.text.toString()) ?: return
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))
-        } catch (_: android.content.ActivityNotFoundException) {
-            Toast.makeText(this,R.string.open_suno_unavailable,Toast.LENGTH_LONG).show()
-        } catch (_: SecurityException) {
-            Toast.makeText(this,R.string.open_suno_unavailable,Toast.LENGTH_LONG).show()
-        }
     }
 
     private fun albumManifestFile(handle: String): android.util.AtomicFile {
@@ -1478,7 +1478,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             else if(localAlbumCatalog && catalogRows.isNotEmpty()) getString(R.string.album_import_notice)
             else if(metadataOnly && catalogRows.isNotEmpty()) getString(R.string.embed_catalog_notice) else catalogState
         albumFallback?.visibility = if(selectedSection == 1 && !offlineView && !localView &&
-            !loading && collectionTracks == null) View.VISIBLE else View.GONE
+            !loading && collectionTracks == null && catalogRows.isEmpty()) View.VISIBLE else View.GONE
         catalogMessage.visibility = if(catalogMessage.text.isEmpty()) View.GONE else View.VISIBLE
         queueList?.let { list ->
             val rows = if(offlineView) localItems.map { m -> LibraryRow(m.mediaId,m.mediaMetadata.title?.toString().orEmpty(),m.mediaMetadata.artist?.toString() ?: getString(R.string.local_audio),m.mediaMetadata.artworkUri?.toString(),"▶") }

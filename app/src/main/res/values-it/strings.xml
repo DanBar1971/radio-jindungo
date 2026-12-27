@@ -95,4 +95,12 @@
     <string name="album_import_saved">Catalogo locale importato.</string>
     <string name="album_local_count">Album importati · %1$d</string>
     <string name="album_import_notice">Catalogo locale senza sincronizzazione automatica. Riproduzione secondo disponibilità pubblica su Suno.</string>
+    <string name="volume_up">Alza volume</string>
+    <string name="volume_down">Abbassa volume</string>
+    <string name="volume_fixed">Il dispositivo controlla il volume esternamente.</string>
+    <string name="spectrum_toggle">Attiva o disattiva visualizzatore</string>
+    <string name="spectrum_permission">Android richiede il permesso audio per mostrare le frequenze di uscita. Può includere altri suoni del dispositivo. Nessuna registrazione del microfono o salvataggio audio; attivo solo con il lettore visibile.</string>
+    <string name="spectrum_enabled">Visualizzatore attivato</string>
+    <string name="spectrum_disabled">Visualizzatore disattivato</string>
+    <string name="spectrum_unavailable">Visualizzatore non disponibile su questo dispositivo.</string>
 </resources>

@@ -95,4 +95,12 @@
     <string name="album_import_saved">Lokaler Katalog importiert.</string>
     <string name="album_local_count">Importierte Alben · %1$d</string>
     <string name="album_import_notice">Lokaler Katalog ohne automatische Synchronisierung. Wiedergabe abhängig von öffentlicher Verfügbarkeit auf Suno.</string>
+    <string name="volume_up">Lauter</string>
+    <string name="volume_down">Leiser</string>
+    <string name="volume_fixed">Dieses Gerät regelt die Lautstärke extern.</string>
+    <string name="spectrum_toggle">Audio-Visualisierung umschalten</string>
+    <string name="spectrum_permission">Android benötigt eine Audioberechtigung, um Ausgangsfrequenzen anzuzeigen. Andere Gerätetöne können enthalten sein. Keine Mikrofonaufnahme oder Audiospeicherung; nur bei sichtbarem Player aktiv.</string>
+    <string name="spectrum_enabled">Visualisierung aktiviert</string>
+    <string name="spectrum_disabled">Visualisierung deaktiviert</string>
+    <string name="spectrum_unavailable">Visualisierung auf diesem Gerät nicht verfügbar.</string>
 </resources>

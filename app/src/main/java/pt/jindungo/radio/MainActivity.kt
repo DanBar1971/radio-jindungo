@@ -1,6 +1,9 @@
 package pt.jindungo.radio
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.Configuration
@@ -136,9 +139,75 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     private var seeking = false
     private val timer = Handler(Looper.getMainLooper())
     private var activityVisible = false
+    private var nativeSpectrum: SpectrumView? = null
+    private var embedSpectrum: SpectrumView? = null
+    private var spectrumEnabled = false
+    private val spectrumCapture = SpectrumCapture {
+        Toast.makeText(this,R.string.spectrum_unavailable,Toast.LENGTH_SHORT).show()
+    }
+    private fun changeVolume(direction: Int) {
+        try {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if(audio.isVolumeFixed) {
+                Toast.makeText(this,R.string.volume_fixed,Toast.LENGTH_SHORT).show()
+                return
+            }
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,direction,AudioManager.FLAG_SHOW_UI)
+        } catch(_: RuntimeException) {
+            Toast.makeText(this,R.string.volume_fixed,Toast.LENGTH_SHORT).show()
+        }
+    }
+    private fun volumeButton(up: Boolean) = transport(
+        if(up) R.drawable.ic_volume_up else R.drawable.ic_volume_down,
+        if(up) R.string.volume_up else R.string.volume_down
+    ) { changeVolume(if(up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER) }.apply { isEnabled = true }
+
+    private fun spectrumStrip(embedded: Boolean): View {
+        val bars = SpectrumView(this)
+        if(embedded) embedSpectrum = bars else nativeSpectrum = bars
+        val toggle = button("EQ") { toggleSpectrum() }.apply {
+            contentDescription = getString(R.string.spectrum_toggle)
+            textSize = 10f; minHeight = 0; minimumHeight = 0
+            minWidth = 0; minimumWidth = 0
+        }
+        return LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(bars,LinearLayout.LayoutParams(0,dp(22),1f).apply { rightMargin = dp(4) })
+            addView(toggle,LinearLayout.LayoutParams(dp(44),dp(32)))
+        }
+    }
+    private fun toggleSpectrum() {
+        if(spectrumEnabled) { setSpectrumEnabled(false); return }
+        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            setSpectrumEnabled(true)
+        } else AlertDialog.Builder(this).setTitle(R.string.spectrum_toggle)
+            .setMessage(R.string.spectrum_permission)
+            .setPositiveButton(android.R.string.ok) { _,_ ->
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),94)
+            }
+            .setNegativeButton(android.R.string.cancel,null).show()
+    }
+    private fun setSpectrumEnabled(enabled: Boolean) {
+        spectrumEnabled = enabled
+        getSharedPreferences("radio",MODE_PRIVATE).edit().putBoolean("spectrum_enabled",enabled).apply()
+        spectrumCapture.resetFailure()
+        refreshSpectrum()
+        Toast.makeText(this,if(enabled) R.string.spectrum_enabled else R.string.spectrum_disabled,Toast.LENGTH_SHORT).show()
+    }
+    override fun onRequestPermissionsResult(requestCode: Int,permissions: Array<out String>,grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+        if(requestCode == 94 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) setSpectrumEnabled(true)
+    }
+    private fun refreshSpectrum() {
+        val view = if(embedWeb != null) embedSpectrum.takeIf { embedState == "playing" }
+            else nativeSpectrum.takeIf { controller?.isPlaying == true && selectedMetadata == null }
+        val allowed = activityVisible && spectrumEnabled &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        spectrumCapture.update(view?.takeIf { allowed && it.isShown && it.isAttachedToWindow })
+    }
     private val tick = object : Runnable {
         override fun run() {
-            if(activityVisible) updateProgress()
+            if(activityVisible) { updateProgress(); refreshSpectrum() }
             pollEmbed()
             if(activityVisible || embedWeb != null) timer.postDelayed(this, if(embedAutoplayPending) 750L else 1500L)
         }
@@ -191,6 +260,9 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_MUSIC
+        spectrumEnabled = getSharedPreferences("radio",MODE_PRIVATE).getBoolean("spectrum_enabled",false) &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         buildUi(false,resources.configuration)
     }
 
@@ -207,6 +279,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         val first = if(reflow) queueList?.firstVisiblePosition ?: 0 else 0
         val top = if(reflow) queueList?.getChildAt(0)?.top ?: 0 else 0
         if(reflow) {
+            spectrumCapture.stop()
             retainedPanel?.let { (it.parent as? ViewGroup)?.removeView(it) }
             loadedAvatarHandle = null; remoteCover = null; artwork = null; queueSignature = ""
         }
@@ -254,6 +327,9 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         }
         refreshArtistAvatar()
         if(wide) header.addView(profileButton,LinearLayout.LayoutParams(dp((screenW * 0.23f).toInt().coerceIn(118,210)),dp(headerHeight)).apply { rightMargin = dp(4) })
+        if(wide) listOf(volumeButton(false),volumeButton(true)).forEach {
+            header.addView(it,LinearLayout.LayoutParams(dp(48),dp(headerHeight)).apply { rightMargin = dp(3) })
+        }
         header.addView(button(if(wide) "⚙" else getString(R.string.settings)) { showSettings() }.apply {
             contentDescription = getString(R.string.settings); background = touch(surface,10)
         },LinearLayout.LayoutParams(if(wide) dp(48) else -2,dp(headerHeight)))
@@ -311,7 +387,14 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             root.addView(nav)
             // Portrait has a horizontal navigation row, so place SUNO below it
             // rather than squeezing the original four touch targets.
-            root.addView(sunoShortcut,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { setMargins(dp(3),dp(2),dp(3),dp(3)) })
+            val shortcutRow = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(sunoShortcut,LinearLayout.LayoutParams(0,dp(metrics.navHeight),1f))
+                listOf(volumeButton(false),volumeButton(true)).forEach {
+                    addView(it,LinearLayout.LayoutParams(dp(48),dp(metrics.navHeight)).apply { leftMargin = dp(3) })
+                }
+            }
+            root.addView(shortcutRow,LinearLayout.LayoutParams(-1,dp(metrics.navHeight)).apply { setMargins(dp(3),dp(2),dp(3),dp(3)) })
         }
         val player = LinearLayout(this).apply { orientation = if(wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; panel(this) }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
@@ -342,6 +425,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             })
         }
         right.addView(progress,LinearLayout.LayoutParams(-1,dp(if(compactDashboard) 24 else 28)))
+        right.addView(spectrumStrip(false),LinearLayout.LayoutParams(-1,dp(32)))
         times = label("0:00 / 0:00",12f,muted).apply { gravity = Gravity.END }
         right.addView(times)
         val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -490,6 +574,8 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
 
     private fun closeSunoEmbed(keepMediaSession: Boolean = false) {
         if(!keepMediaSession) EmbedMediaService.clear(this,this)
+        spectrumCapture.stop()
+        embedSpectrum = null
         val web = embedWeb
         embedWeb = null
         embedTrackId = null
@@ -582,6 +668,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
             setPadding(dp(3),dp(3),dp(3),dp(3))
             addView(message,LinearLayout.LayoutParams(-1,-2))
             addView(web,LinearLayout.LayoutParams(-1,0,1f))
+            addView(spectrumStrip(true),LinearLayout.LayoutParams(-1,dp(32)))
             addView(controls,LinearLayout.LayoutParams(-1,dp(48)))
         }
         embedPanel = panel; embedWeb = web; embedTrackId = track.id; embedMessage = message
@@ -1302,6 +1389,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
 
     override fun onStop() {
         activityVisible = false
+        spectrumCapture.stop()
         // Home and screen lock are not explicit Stop. Keep the existing public
         // player while Android retains this Activity; the provider/OS may suspend it.
         if(embedWeb == null) timer.removeCallbacks(tick)
@@ -1322,6 +1410,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     override fun onDestroy() {
         updates?.close(); updates = null
         timer.removeCallbacks(tick)
+        spectrumCapture.stop()
         closeSunoEmbed()
         scanGeneration++
         catalogGeneration++

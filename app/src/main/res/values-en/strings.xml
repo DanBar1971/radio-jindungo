@@ -95,4 +95,12 @@
     <string name="album_import_saved">Local catalog imported.</string>
     <string name="album_local_count">Imported albums · %1$d</string>
     <string name="album_import_notice">Local catalog, no automatic sync. Playback still depends on public availability on Suno.</string>
+    <string name="volume_up">Volume up</string>
+    <string name="volume_down">Volume down</string>
+    <string name="volume_fixed">This device controls volume externally.</string>
+    <string name="spectrum_toggle">Toggle audio visualizer</string>
+    <string name="spectrum_permission">Android requires audio permission to display output frequencies. Other device sounds may be included. No microphone recording or audio storage; active only while the player is visible.</string>
+    <string name="spectrum_enabled">Visualizer enabled</string>
+    <string name="spectrum_disabled">Visualizer disabled</string>
+    <string name="spectrum_unavailable">Visualizer unavailable on this device.</string>
 </resources>

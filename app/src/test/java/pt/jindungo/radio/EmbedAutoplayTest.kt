@@ -2,6 +2,39 @@ package pt.jindungo.radio
 import org.junit.Assert.*
 import org.junit.Test
 class EmbedAutoplayTest {
+    @Test fun shortBurstThenPauseRetainsRecovery() {
+        val a = EmbedAutoplay()
+        a.start(0)
+        a.recordAttempt(100); a.markDispatched()
+        assertFalse(a.observePlaying(1000,400))
+        assertFalse(a.observePlaying(1750,1100))
+        a.observeInterrupted()
+        assertTrue(a.canRecover(2500,true))
+        a.markRecovery()
+        assertFalse(a.canRecover(4000,true))
+        assertFalse(a.observePlaying(4000,1200))
+        assertFalse(a.observePlaying(6000,3200))
+        assertTrue(a.observePlaying(7000,4200))
+    }
+    @Test fun spontaneousPlaybackPreventsToggleAndAllowsOneRecovery() {
+        val a = EmbedAutoplay()
+        a.start(0)
+        assertFalse(a.observePlaying(1000,100))
+        assertFalse(a.shouldAttempt(2500))
+        a.observeInterrupted()
+        assertTrue(a.canRecover(3000,true))
+        a.cancel()
+        assertFalse(a.canRecover(4000,true))
+    }
+    @Test fun stalledClockAndSeekResetDoNotConfirmPlayback() {
+        val a = EmbedAutoplay()
+        a.start(0)
+        assertFalse(a.observePlaying(1000,5000))
+        assertFalse(a.observePlaying(5000,5000))
+        assertFalse(a.observePlaying(6000,200))
+        assertFalse(a.observePlaying(8000,2200))
+        assertTrue(a.observePlaying(9000,3200))
+    }
     @Test fun boundedRequests() {
         val a = EmbedAutoplay()
         a.start(100)

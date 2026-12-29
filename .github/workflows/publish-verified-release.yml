@@ -1,0 +1,61 @@
+name: Publish verified Android release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Versão exata da release preparada (ex.: v0.3.15)"
+        required: true
+        type: string
+      approve_publication:
+        description: "Autorizo publicar esta release estável"
+        required: true
+        default: false
+        type: boolean
+      distribution_confirmed:
+        description: "Condições de distribuição da integração musical confirmadas"
+        required: true
+        default: false
+        type: boolean
+      device_validated:
+        description: "APK candidato testado e aprovado no equipamento"
+        required: true
+        default: false
+        type: boolean
+      release_notes:
+        description: "Notas em PT-PT (opcional)"
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: rj-verified-release-draft
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.approve_publication && inputs.distribution_confirmed && inputs.device_validated
+    environment: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify and publish the approved draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RJ_CERT_SHA256: ${{ vars.RJ_CERT_SHA256 }}
+          TAG: ${{ inputs.tag }}
+          APPROVE_PUBLICATION: ${{ inputs.approve_publication }}
+          DISTRIBUTION_CONFIRMED: ${{ inputs.distribution_confirmed }}
+          DEVICE_VALIDATED: ${{ inputs.device_validated }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: bash scripts/publish-verified-release.sh

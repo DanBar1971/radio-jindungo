@@ -7,12 +7,13 @@ class EmbedAutoplay {
     private var active = false
     private var dispatched = false
     private var recovered = false
+    private var startRetries = 0
     private var started = 0L
     private var lastAttempt = 0L
     private var firstPlayingAt: Long? = null
     private var firstPosition = -1L
     private var lastPosition = -1L
-    fun start(now: Long) { attempts = 0; started = now; lastAttempt = now; active = true; dispatched = false; recovered = false; resetProgress() }
+    fun start(now: Long) { attempts = 0; started = now; lastAttempt = now; active = true; dispatched = false; recovered = false; startRetries = 0; resetProgress() }
     fun cancel() { active = false; resetProgress() }
     private fun resetProgress() { firstPlayingAt = null; firstPosition = -1L; lastPosition = -1L }
     // A brief audio burst is not successful autoplay. Require real advancing
@@ -36,6 +37,12 @@ class EmbedAutoplay {
     fun canRecover(now: Long, pausedReady: Boolean): Boolean =
         active && dispatched && !recovered && pausedReady && now - lastAttempt >= 1800L && now - started < 35000L
     fun markRecovery() { recovered = true }
+    // A separate bounded retry for an explicit Play button when duration/source
+    // have not loaded. Ambiguous circular toggles are never repeated.
+    fun canRetryStart(now: Long, explicitPlayAtZero: Boolean): Boolean =
+        active && dispatched && explicitPlayAtZero && startRetries < 2 &&
+            now - lastAttempt >= 3500L && now - started < 35000L
+    fun recordStartRetry(now: Long) { startRetries++; lastAttempt = now }
     fun recordAttempt(now: Long) { attempts++; lastAttempt = now }
     fun expired(now: Long): Boolean =
         !active || now - started >= 35000L

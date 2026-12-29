@@ -35,6 +35,27 @@ class EmbedAutoplayTest {
         assertFalse(a.observePlaying(8000,2200))
         assertTrue(a.observePlaying(9000,3200))
     }
+    @Test fun explicitZeroPositionRetriesAreBoundedAndNeverBlind() {
+        val a = EmbedAutoplay()
+        a.start(0)
+        assertFalse(a.canRetryStart(4000,true))
+        a.recordAttempt(1000); a.markDispatched()
+        assertFalse(a.canRetryStart(4499,true))
+        assertFalse(a.canRetryStart(4500,false))
+        assertTrue(a.canRetryStart(4500,true))
+        a.recordStartRetry(4500)
+        assertFalse(a.canRetryStart(7999,true))
+        assertTrue(a.canRetryStart(8000,true))
+        a.recordStartRetry(8000)
+        assertFalse(a.canRetryStart(15000,true))
+        assertFalse(a.shouldAttempt(15000))
+        assertTrue(a.canRecover(15000,true))
+        a.cancel()
+        assertFalse(a.canRetryStart(20000,true))
+        a.start(21000)
+        a.recordAttempt(21000); a.markDispatched()
+        assertTrue(a.canRetryStart(24500,true))
+    }
     @Test fun boundedRequests() {
         val a = EmbedAutoplay()
         a.start(100)

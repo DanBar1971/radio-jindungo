@@ -41,7 +41,16 @@ digest=$(jq -er --arg n "$apk" '
 for asset in "$apk" SHA256SUMS VERIFIED-SIGNATURE.txt; do
   jq -e --arg n "$asset" '[.assets[] | select(.name == $n and .state == "uploaded")] | length == 1' "$tmp/draft.json" >/dev/null || fail "missing or duplicate asset: $asset"
 done
-gh release download "$TAG" --repo "$repo" --dir "$tmp" --pattern "$apk" --pattern SHA256SUMS --pattern VERIFIED-SIGNATURE.txt
+# Use the authenticated asset-ID endpoint: drafts need not be addressable by tag.
+download_asset() {
+  local json=$1 asset=$2 destination=$3 asset_id
+  asset_id=$(jq -er --arg n "$asset" '[.assets[] | select(.name == $n and .state == "uploaded")] | if length == 1 then .[0].id else error("Expected one uploaded asset") end' "$json")
+  [[ "$asset_id" =~ ^[0-9]+$ ]] || fail "invalid asset ID"
+  gh api -H 'Accept: application/octet-stream' "repos/$repo/releases/assets/$asset_id" > "$destination"
+}
+for asset in "$apk" SHA256SUMS VERIFIED-SIGNATURE.txt; do
+  download_asset "$tmp/draft.json" "$asset" "$tmp/$asset"
+done
 test "$(wc -l < "$tmp/SHA256SUMS")" -eq 1 || fail "invalid checksum manifest"
 read -r checksum name extra < "$tmp/SHA256SUMS"
 [[ "$checksum" == "${digest#sha256:}" && "$name" == "$apk" && -z "${extra:-}" ]] || fail "checksum manifest mismatch"
@@ -80,7 +89,7 @@ previous_apk="RadioJindungo-${latest#v}.apk"
 previous_digest=$(jq -er --arg n "$previous_apk" '[.assets[] | select(.name == $n and .state == "uploaded")] | if length == 1 then .[0].digest else error("Previous APK missing") end' "$tmp/latest.json")
 [[ "$previous_digest" =~ ^sha256:[a-f0-9]{64}$ ]] || fail "previous APK digest unavailable"
 mkdir "$tmp/previous"
-gh release download "$latest" --repo "$repo" --dir "$tmp/previous" --pattern "$previous_apk"
+download_asset "$tmp/latest.json" "$previous_apk" "$tmp/previous/$previous_apk"
 [[ "$(sha256sum "$tmp/previous/$previous_apk" | cut -d' ' -f1)" == "${previous_digest#sha256:}" ]] || fail "previous APK digest mismatch"
 verify_apk "$tmp/previous/$previous_apk" "$tmp/previous-signature.txt"
 previous_badging=$("$tools/aapt" dump badging "$tmp/previous/$previous_apk")

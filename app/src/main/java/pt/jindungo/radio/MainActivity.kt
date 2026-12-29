@@ -80,6 +80,9 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     private lateinit var nativePlayer: View
     private var embedPanel: LinearLayout? = null
     private var embedWeb: android.webkit.WebView? = null
+    private val retiringEmbeds = mutableSetOf<android.webkit.WebView>()
+    private var queuedEmbedLoad: Pair<android.webkit.WebView,String>? = null
+    private var embedPageReadyAt: Long? = null
     private var embedTrackId: String? = null
     private var embedState = "unknown"
     private var embedSeenPlaying = false
@@ -572,11 +575,37 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         else controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
     }
 
+    private fun finishRetirement(web: android.webkit.WebView) {
+        if(!retiringEmbeds.remove(web)) return
+        web.stopLoading(); web.onPause()
+        (web.parent as? ViewGroup)?.removeView(web)
+        web.destroy()
+        if(retiringEmbeds.isEmpty()) {
+            val queued = queuedEmbedLoad
+            queuedEmbedLoad = null
+            if(queued != null && embedWeb === queued.first && !isDestroyed && !isFinishing)
+                queued.first.loadUrl(queued.second)
+        }
+    }
+
+    private fun retireEmbed(web: android.webkit.WebView, id: String?) {
+        retiringEmbeds.add(web)
+        // Explicitly stop the old audio before the next provider document is
+        // loaded. The deadline also handles a non-responsive renderer.
+        timer.postDelayed({ finishRetirement(web) },400L)
+        if(id != null && SunoEmbed.isExactPlayer(web.url.orEmpty(),id)) {
+            web.evaluateJavascript(EmbedControl.RETIRE) { finishRetirement(web) }
+        } else finishRetirement(web)
+    }
+
     private fun closeSunoEmbed(keepMediaSession: Boolean = false) {
         if(!keepMediaSession) EmbedMediaService.clear(this,this)
         spectrumCapture.stop()
         embedSpectrum = null
         val web = embedWeb
+        val oldId = embedTrackId
+        queuedEmbedLoad = null
+        embedPageReadyAt = null
         embedWeb = null
         embedTrackId = null
         embedState = "unknown"; embedSeenPlaying = false; embedAutoplayPending = false; embedMessage = null
@@ -584,11 +613,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         embedPollSequence++; embedPollStarted = 0L; embedBufferEvents = 0; embedStallEvents = 0
         embedCommandSequence++; embedCommandStarted = 0L
         embedBack = null; embedNext = null; embedRandom = null
-        if(web != null) {
-            web.stopLoading(); web.onPause()
-            (web.parent as? ViewGroup)?.removeView(web)
-            web.destroy()
-        }
+        if(web != null) retireEmbed(web,oldId)
         embedPanel?.let { playerHost.removeView(it) }
         embedPanel = null
         if(::nativePlayer.isInitialized) nativePlayer.visibility = View.VISIBLE
@@ -642,10 +667,16 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                 override fun shouldOverrideUrlLoading(view: android.webkit.WebView,url: String): Boolean =
                     !SunoEmbed.isExactPlayer(url,track.id)
                 override fun onPageCommitVisible(view: android.webkit.WebView,url: String) {
-                    if(embedWeb === view && SunoEmbed.isExactPlayer(url,track.id)) pollEmbed()
+                    if(embedWeb === view && SunoEmbed.isExactPlayer(url,track.id)) {
+                        if(embedPageReadyAt == null) embedPageReadyAt = android.os.SystemClock.elapsedRealtime()
+                        pollEmbed()
+                    }
                 }
                 override fun onPageFinished(view: android.webkit.WebView,url: String) {
-                    if(embedWeb === view && SunoEmbed.isExactPlayer(url,track.id)) pollEmbed()
+                    if(embedWeb === view && SunoEmbed.isExactPlayer(url,track.id)) {
+                        if(embedPageReadyAt == null) embedPageReadyAt = android.os.SystemClock.elapsedRealtime()
+                        pollEmbed()
+                    }
                 }
                 override fun onReceivedError(view: android.webkit.WebView,request: android.webkit.WebResourceRequest,error: android.webkit.WebResourceError) {
                     if(request.isForMainFrame && embedWeb === view) { embedAutoplayPending = false; autoplay.cancel(); embedState = "unknown"; message.setText(R.string.embed_unavailable); syncEmbedMedia() }
@@ -676,7 +707,8 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         nativePlayer.visibility = View.GONE
         playerHost.addView(panel,FrameLayout.LayoutParams(-1,-1))
         if(revealPlayer) showPlayer()
-        web.loadUrl(url)
+        if(retiringEmbeds.isEmpty()) web.loadUrl(url)
+        else queuedEmbedLoad = web to url
         refresh()
     }
 
@@ -706,7 +738,8 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     private fun attemptEmbedPlay(web: android.webkit.WebView) {
         if(embedCommandBusy) return
         val nowMs = android.os.SystemClock.elapsedRealtime()
-        if(!autoplay.shouldAttempt(nowMs)) return
+        val pageReadyAt = embedPageReadyAt ?: return
+        if(nowMs - pageReadyAt < 750L || !autoplay.shouldAttempt(nowMs)) return
         autoplay.recordAttempt(nowMs)
         embedCommandBusy = true
         embedCommandStarted = nowMs
@@ -737,17 +770,17 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
     }
 
     private fun pollEmbed() {
-        val web = activeEmbed() ?: run {
-            if(embedAutoplayPending && autoplay.expired(android.os.SystemClock.elapsedRealtime())) {
-                embedAutoplayPending = false; autoplay.cancel()
-                embedFailedCommand = "page-timeout"
-                syncEmbedMedia()
-                embedMessage?.setText(R.string.embed_manual_play)
-                refresh()
-            }
-            return
-        }
         val now = android.os.SystemClock.elapsedRealtime()
+        // Check the deadline even when JS does not return a valid observation.
+        if(embedAutoplayPending && autoplay.expired(now)) {
+            embedFailedObservation = embedLastObservation
+            embedFailedCommand = if(embedPageReadyAt == null) "page-timeout" else "startup-timeout:" + embedLastCommand
+            embedAutoplayPending = false; autoplay.cancel()
+            embedCommandSequence++; embedCommandBusy = false
+            embedMessage?.setText(R.string.embed_manual_play)
+            refresh()
+        }
+        val web = activeEmbed() ?: return
         if(embedCommandBusy) {
             if(now - embedCommandStarted < 6000L) return
             // Delivery is uncertain; never repeat a possibly dispatched toggle.
@@ -808,7 +841,14 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                     embedMessage?.setText(R.string.embed_starting)
                     val ready = parts.firstOrNull { it.startsWith("ready=") }?.substringAfter("=")?.toIntOrNull() ?: -1
                     val oneAudio = parts.contains("audio=1")
-                    if(autoplay.canRecover(nowMs,(state == "paused" || state == "loading") && oneAudio && ready >= 1 && parts.contains("paused=1"))) {
+                    val network = parts.firstOrNull { it.startsWith("network=") }?.substringAfter("=")?.toIntOrNull() ?: -1
+                    val position = parts.firstOrNull { it.startsWith("pos=") }?.substringAfter("=")?.toLongOrNull() ?: -1L
+                    val paused = state == "paused" || state == "loading"
+                    val canResume = paused && oneAudio && (ready >= 1 || network in 1..2) && parts.contains("paused=1")
+                    val explicitAtZero = state == "paused" && parts.contains("play=1") &&
+                        !parts.contains("pause=1") && ready < 1 && position <= 0L &&
+                        (parts.contains("audio=0") || (oneAudio && parts.contains("paused=1")))
+                    if(autoplay.canRecover(nowMs,canResume)) {
                         autoplay.markRecovery()
                         embedCommandBusy = true
                         embedCommandStarted = nowMs
@@ -818,6 +858,17 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
                             embedCommandBusy = false
                             if(activeEmbed() !== web) return@evaluateJavascript
                             embedLastCommand = "recovery:" + outcome?.trim('"').orEmpty()
+                        }
+                    } else if(autoplay.canRetryStart(nowMs,explicitAtZero)) {
+                        autoplay.recordStartRetry(nowMs)
+                        embedCommandBusy = true
+                        embedCommandStarted = nowMs
+                        val commandSequence = ++embedCommandSequence
+                        web.evaluateJavascript(EmbedControl.RETRY_START) { outcome ->
+                            if(embedWeb !== web || commandSequence != embedCommandSequence) return@evaluateJavascript
+                            embedCommandBusy = false
+                            if(activeEmbed() !== web) return@evaluateJavascript
+                            embedLastCommand = "start-retry:" + outcome?.trim('"').orEmpty()
                         }
                     } else attemptEmbedPlay(web)
                 }
@@ -1412,6 +1463,7 @@ class MainActivity : Activity(), EmbedMediaService.Controls {
         timer.removeCallbacks(tick)
         spectrumCapture.stop()
         closeSunoEmbed()
+        retiringEmbeds.toList().forEach { finishRetirement(it) }
         scanGeneration++
         catalogGeneration++
         catalogTask?.cancel(true)
